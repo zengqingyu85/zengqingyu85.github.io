@@ -71,6 +71,9 @@
     outline: none; font-size: 14px; transition: border-color .15s, box-shadow .15s;
   }
   select:focus, input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input.filter { width: 100%; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); outline: none; font-size: 13px; margin-bottom: 7px; }
+  input.filter::placeholder { color: var(--muted); }
+  input.filter:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
   .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 9px; font-size: 13px; color: var(--muted); font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
   .seg button:hover { color: var(--ink); }
@@ -179,11 +182,13 @@
     <div class="card form-card">
       <h3>你的配置</h3>
       <div class="field">
-        <label class="group-label" for="cpuSel">CPU</label>
+        <label class="group-label" for="cpuFilter">CPU（646 款）</label>
+        <input class="filter" id="cpuFilter" type="search" placeholder="筛选型号，如 14600K、9800X3D" autocomplete="off">
         <select id="cpuSel"></select>
       </div>
       <div class="field">
-        <label class="group-label" for="gpuSel">显卡</label>
+        <label class="group-label" for="gpuFilter">显卡（169 款）</label>
+        <input class="filter" id="gpuFilter" type="search" placeholder="筛选型号，如 5070、9070 XT" autocomplete="off">
         <select id="gpuSel"></select>
       </div>
       <div class="divider"></div>
@@ -219,7 +224,7 @@
           <button data-cool="20">360 水冷</button>
         </div>
       </div>
-      <p class="hint">主板与供电按 40W 计。清单里没有的型号，选最接近的一档即可。</p>
+      <p class="hint">已收录 646 款 CPU、169 款显卡（另有核显占位），按品牌分组，顶部有热门型号。主板与供电按 40W 计。</p>
     </div>
 
     <!-- 结果 -->
@@ -297,76 +302,89 @@
   <span><a href="../">返回个人主页</a></span>
 </footer>
 
+<script src="data.js"></script>
 <script>
-  /* ───────── 数据 ───────── */
-  const CPUS = [
-    { group: 'Intel', name: 'Core Ultra 9 285K', peak: 250, idle: 20 },
-    { group: 'Intel', name: 'Core Ultra 7 265K', peak: 250, idle: 18 },
-    { group: 'Intel', name: 'Core Ultra 5 245K', peak: 159, idle: 16 },
-    { group: 'Intel', name: 'Core i9-14900K', peak: 253, idle: 20 },
-    { group: 'Intel', name: 'Core i7-14700K', peak: 253, idle: 18 },
-    { group: 'Intel', name: 'Core i5-14600K', peak: 181, idle: 15 },
-    { group: 'Intel', name: 'Core i5-13400F', peak: 148, idle: 14 },
-    { group: 'Intel', name: 'Core i5-12400F', peak: 117, idle: 13 },
-    { group: 'AMD', name: 'Ryzen 9 9950X3D', peak: 230, idle: 22 },
-    { group: 'AMD', name: 'Ryzen 9 9950X', peak: 230, idle: 20 },
-    { group: 'AMD', name: 'Ryzen 9 9900X', peak: 162, idle: 18 },
-    { group: 'AMD', name: 'Ryzen 7 9800X3D', peak: 162, idle: 16 },
-    { group: 'AMD', name: 'Ryzen 7 9700X', peak: 88, idle: 14 },
-    { group: 'AMD', name: 'Ryzen 5 9600X', peak: 88, idle: 13 },
-    { group: 'AMD', name: 'Ryzen 7 7800X3D', peak: 120, idle: 15 },
-    { group: 'AMD', name: 'Ryzen 5 7500F', peak: 88, idle: 13 },
-    { group: 'AMD', name: 'Ryzen 5 5600', peak: 88, idle: 12 }
-  ];
-  const GPUS = [
-    { group: 'NVIDIA', name: 'GeForce RTX 5090', tgp: 575, idle: 25 },
-    { group: 'NVIDIA', name: 'GeForce RTX 5080', tgp: 360, idle: 20 },
-    { group: 'NVIDIA', name: 'GeForce RTX 5070 Ti', tgp: 300, idle: 18 },
-    { group: 'NVIDIA', name: 'GeForce RTX 5070', tgp: 250, idle: 16 },
-    { group: 'NVIDIA', name: 'GeForce RTX 5060 Ti 16GB', tgp: 180, idle: 14 },
-    { group: 'NVIDIA', name: 'GeForce RTX 5060', tgp: 145, idle: 12 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4090', tgp: 450, idle: 22 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4080 SUPER', tgp: 320, idle: 18 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4070 Ti SUPER', tgp: 285, idle: 16 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4070 SUPER', tgp: 220, idle: 14 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4070', tgp: 200, idle: 13 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4060 Ti', tgp: 160, idle: 12 },
-    { group: 'NVIDIA', name: 'GeForce RTX 4060', tgp: 115, idle: 10 },
-    { group: 'AMD', name: 'Radeon RX 9070 XT', tgp: 304, idle: 18 },
-    { group: 'AMD', name: 'Radeon RX 9070', tgp: 220, idle: 15 },
-    { group: 'AMD', name: 'Radeon RX 7900 XTX', tgp: 355, idle: 20 },
-    { group: 'AMD', name: 'Radeon RX 7800 XT', tgp: 263, idle: 16 },
-    { group: 'AMD', name: 'Radeon RX 7600', tgp: 165, idle: 12 },
-    { group: '核显', name: '无独立显卡（核显）', tgp: 0, idle: 0 }
-  ];
+  /* ───────── 数据（完整型号来自 data.js，来源 ExpRank / PPLP 公开功耗数据） ───────── */
+  const RAW = (window.POWER_DATA && window.POWER_DATA.cpus && window.POWER_DATA.gpus) ? window.POWER_DATA : { cpus: [], gpus: [] };
+  const CPUS = RAW.cpus.map(c => ({
+    group: c.n.indexOf('Intel') === 0 ? 'Intel' : 'AMD',
+    name: c.n,
+    peak: Math.round(c.p),
+    idle: Math.max(8, Math.min(26, Math.round((c.t || 65) * 0.13)))
+  }));
+  const GPUS = RAW.gpus.map(g => ({
+    group: g.b || '其他',
+    name: g.n,
+    tgp: Math.round(g.t),
+    idle: Math.max(0, Math.min(30, Math.round(g.t * 0.045)))
+  }));
+  GPUS.push({ group: '核显', name: '无独立显卡（核显）', tgp: 0, idle: 0 });
+
+  const HOT_CPU = ['Core Ultra 9 285K', 'Core i9-14900K', 'Core i5-14600K', 'Ryzen 9 9950X3D', 'Ryzen 7 9800X3D', 'Ryzen 7 7800X3D', 'Ryzen 5 7500F', 'Core Ultra 5 245K'];
+  const HOT_GPU = ['RTX 5090', 'RTX 5080', 'RTX 5070 Ti', 'RTX 5070', 'RTX 5060 Ti 16GB', 'RTX 4090', 'RTX 4080 SUPER', 'RTX 4070 SUPER', 'RTX 4060', 'RX 9070 XT', 'RX 7900 XTX'];
+
   const PSU_STEPS = [450, 500, 550, 650, 750, 850, 1000, 1200, 1500, 1600, 2000, 2500];
   const BAR_COLORS = ['#d9532b', '#e58a3a', '#d9b13b', '#2f8f7f', '#3d7fa6', '#7a6fb5', '#9b9183'];
 
-  const state = { cpuIdx: 5, gpuIdx: 10, cool: 5 }; // i5-14600K / RTX 4070 SUPER / 风冷
-
   const $ = s => document.querySelector(s);
   const cpuSel = $('#cpuSel'), gpuSel = $('#gpuSel'), coolSeg = $('#coolSeg');
+  const cpuFilter = $('#cpuFilter'), gpuFilter = $('#gpuFilter');
   const memI = $('#mem'), ssdI = $('#ssd'), hddI = $('#hdd'), fansI = $('#fans'), extraI = $('#extra');
   const hoursI = $('#hours'), priceI = $('#price');
 
-  /* ───────── 初始化下拉 ───────── */
-  function fillSelect(sel, list) {
+  function findIdx(list, keyword) {
+    const k = keyword.toLowerCase();
+    const i = list.findIndex(it => it.name.toLowerCase().indexOf(k) >= 0);
+    return i >= 0 ? i : 0;
+  }
+
+  const state = { cpuIdx: findIdx(CPUS, 'i5-14600K'), gpuIdx: findIdx(GPUS, 'RTX 4070 SUPER'), cool: 5 };
+
+  /* ───────── 下拉：热门 + 品牌分组 + 关键词筛选 ───────── */
+  function optionLabel(item) { return item.name + '（' + (item.tgp != null ? item.tgp : item.peak) + 'W）'; }
+
+  function buildSelect(sel, list, query, hotList) {
+    const q = (query || '').trim().toLowerCase();
+    const filtered = [];
+    list.forEach((item, i) => { if (!q || item.name.toLowerCase().indexOf(q) >= 0) filtered.push(i); });
+    const prev = sel.value;
+    sel.innerHTML = '';
+
+    if (!q && hotList) {
+      const og = document.createElement('optgroup');
+      og.label = '⭐ 热门型号';
+      const used = new Set();
+      hotList.forEach(h => {
+        const idx = list.findIndex(it => it.name.toLowerCase().indexOf(h.toLowerCase()) >= 0);
+        if (idx >= 0 && !used.has(idx)) {
+          used.add(idx);
+          const o = document.createElement('option'); o.value = idx; o.textContent = optionLabel(list[idx]); og.appendChild(o);
+        }
+      });
+      if (og.children.length) sel.appendChild(og);
+    }
+
     const groups = {};
-    list.forEach((item, i) => { (groups[item.group] = groups[item.group] || []).push({ item, i }); });
+    filtered.forEach(i => { const g = list[i].group; (groups[g] = groups[g] || []).push(i); });
     Object.keys(groups).forEach(g => {
       const og = document.createElement('optgroup');
-      og.label = g;
-      groups[g].forEach(({ item, i }) => {
-        const o = document.createElement('option');
-        o.value = i;
-        o.textContent = item.name + '（' + (item.tgp != null ? item.tgp + 'W' : item.peak + 'W') + '）';
-        og.appendChild(o);
+      og.label = g + '（' + groups[g].length + '）';
+      groups[g].forEach(i => {
+        const o = document.createElement('option'); o.value = i; o.textContent = optionLabel(list[i]); og.appendChild(o);
       });
       sel.appendChild(og);
     });
+
+    // 保持原来的选择；如果被筛选掉了就选第一条
+    if (filtered.indexOf(Number(prev)) >= 0) sel.value = prev;
+    else if (filtered.length) sel.value = filtered[0];
   }
-  fillSelect(cpuSel, CPUS);
-  fillSelect(gpuSel, GPUS);
+
+  // 初始下拉：先填热门/全量，再选中默认型号
+  cpuSel.value = state.cpuIdx;
+  gpuSel.value = state.gpuIdx;
+  buildSelect(cpuSel, CPUS, '', HOT_CPU);
+  buildSelect(gpuSel, GPUS, '', HOT_GPU);
   cpuSel.value = state.cpuIdx;
   gpuSel.value = state.gpuIdx;
 
@@ -437,6 +455,14 @@
   }
 
   /* ───────── 事件 ───────── */
+  cpuFilter.addEventListener('input', () => {
+    buildSelect(cpuSel, CPUS, cpuFilter.value, HOT_CPU);
+    render();
+  });
+  gpuFilter.addEventListener('input', () => {
+    buildSelect(gpuSel, GPUS, gpuFilter.value, HOT_GPU);
+    render();
+  });
   [cpuSel, gpuSel, memI, ssdI, hddI, fansI, extraI, hoursI, priceI].forEach(el => {
     el.addEventListener('input', render);
     el.addEventListener('change', render);
@@ -451,5 +477,6 @@
 
   render();
 </script>
+
 </body>
 </html>
