@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local LLM Leaderboard · 本地大模型排行榜</title>
+<meta name="description" content="本地大模型排行榜：汇总 OpenEvals Local LLM Leaderboard 的实测数据，按 Intelligence Index 与每题耗时对比各量化版和微调版模型。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9532b'/%3E%3Ctext x='32' y='45' font-size='36' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3EZ%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbf9f4; --panel: #ffffff; --panel-2: #f6f3ec;
+    --ink: #1c1a17; --ink-2: #45413a; --muted: #7b7468;
+    --line: rgba(28, 24, 16, .11); --line-2: rgba(28, 24, 16, .06);
+    --accent: #d9532b; --accent-ink: #ffffff; --accent-soft: rgba(217, 83, 43, .1);
+    --teal: #1f6f6b; --teal-soft: rgba(31, 111, 107, .1);
+    --amber: #a3620c; --amber-soft: rgba(214, 144, 22, .13);
+    --shadow: 0 1px 2px rgba(30, 24, 12, .04), 0 18px 44px -24px rgba(30, 24, 12, .3);
+    --radius: 22px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "STSong", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Code", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215; --panel: #1a1d22; --panel-2: #21252b;
+      --ink: #ece9e1; --ink-2: #cfcac0; --muted: #938d82;
+      --line: rgba(255, 255, 255, .11); --line-2: rgba(255, 255, 255, .06);
+      --accent: #f08458; --accent-ink: #1d1208; --accent-soft: rgba(240, 132, 88, .13);
+      --teal: #7fc9c3; --teal-soft: rgba(127, 201, 195, .1);
+      --amber: #e2ac55; --amber-soft: rgba(226, 172, 85, .14);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 18px 44px -24px rgba(0, 0, 0, .8);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: var(--font-sans); color: var(--ink); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, h4, p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select { font: inherit; color: inherit; }
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+
+  .topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
+  .topbar-inner { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .01em; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--font-display); font-size: 17px; font-weight: 700; box-shadow: 0 6px 14px -6px rgba(217, 83, 43, .6); }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 2px; }
+  .nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .nav a { font-size: 13px; color: var(--ink-2); padding: 7px 13px; border-radius: 999px; transition: background .15s, color .15s; white-space: nowrap; }
+  .nav a:hover { background: var(--accent-soft); color: var(--accent); }
+  .nav a.ext { border: 1px solid var(--line); background: var(--panel); }
+  .nav a.ext:hover { border-color: var(--ink); color: var(--ink); background: var(--panel); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 0 24px 56px; }
+
+  .tool-hero { padding: 44px 0 22px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+  .eyebrow::before { content: ''; width: 22px; height: 2px; background: currentColor; border-radius: 2px; }
+  .tool-hero h1 { font-family: var(--font-display); font-size: clamp(30px, 4.6vw, 50px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  .tool-hero h1 span { display: block; font-family: var(--font-sans); font-size: 15px; font-weight: 500; letter-spacing: .02em; color: var(--muted); margin-top: 10px; }
+  .tool-hero .lead { margin-top: 16px; max-width: 68ch; color: var(--ink-2); font-size: 15.5px; line-height: 1.75; }
+  .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); background: var(--panel); padding: 4px 11px; border-radius: 999px; }
+  .pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); display: inline-block; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 20px; box-shadow: var(--shadow); }
+  .stat span { display: block; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
+  .stat b { display: block; font-family: var(--font-display); font-size: 30px; line-height: 1.15; margin-top: 4px; letter-spacing: -.01em; }
+  .stat b small { font-family: var(--font-sans); font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .stat.accent b { color: var(--accent); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+  .legend-bar { padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .legend-title { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; white-space: nowrap; }
+  .legend-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lchip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 4px 11px 4px 8px; font-size: 12px; color: var(--ink-2); transition: all .15s; }
+  .lchip:hover { border-color: var(--ink); color: var(--ink); }
+  .lchip.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .lchip i { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; align-items: start; }
+  .chart-card { padding: 20px 22px 18px; }
+  .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .chart-head h3 { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+  .chart-head h3 small { font-family: var(--font-sans); font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+  .chart-head > span { font-size: 11.5px; color: var(--muted); }
+  .chart-desc { font-size: 12.5px; color: var(--muted); line-height: 1.65; margin: 8px 0 16px; }
+  .bar-chart { display: flex; flex-direction: column; gap: 9px; }
+  .brow { display: grid; grid-template-columns: 200px 1fr 64px; align-items: center; gap: 10px; }
+  .blabel { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .blabel b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .blabel span { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btrack { position: relative; height: 18px; border-radius: 6px; background: var(--panel-2); }
+  .bfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; opacity: .88; transition: width .4s cubic-bezier(.2, .8, .2, 1); }
+  .bfill.api { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .35) 0 4px, transparent 4px 8px); opacity: .5; }
+  .bci { position: absolute; top: 50%; height: 12px; margin-top: -6px; border-left: 1.5px solid currentColor; border-right: 1.5px solid currentColor; opacity: .55; }
+  .bci::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: currentColor; }
+  .bval { font-family: var(--font-mono); font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .chart-foot { font-size: 11.5px; color: var(--muted); margin-top: 12px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+  .table-card { padding: 22px 22px 16px; }
+  .table-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .table-toolbar h3 { font-family: var(--font-display); font-size: 24px; }
+  .table-toolbar p { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .table-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel-2); width: 240px; }
+  .search input { border: 0; outline: 0; background: transparent; width: 100%; font-size: 13px; }
+  .search svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; flex-shrink: 0; }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; cursor: pointer; user-select: none; }
+  .check input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 14px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); transition: border-color .15s, color .15s; white-space: nowrap; }
+  .btn:hover { border-color: var(--ink); color: var(--ink); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line-2); border-radius: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 880px; }
+  thead th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .03em; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; user-select: none; }
+  thead th:hover { color: var(--ink); }
+  thead th .arrow { font-size: 9px; margin-left: 4px; opacity: .7; }
+  tbody td { padding: 10px 12px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--panel-2); }
+  td.rank { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--muted); width: 44px; }
+  tr.top1 td.rank { color: var(--accent); }
+  .mcell { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .mdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .mname { font-weight: 600; line-height: 1.4; }
+  .mname small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+  .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+  .tag.api { color: var(--amber); background: var(--amber-soft); border-color: transparent; }
+  .tag.local { color: var(--teal); background: var(--teal-soft); border-color: transparent; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .num small { display: block; font-weight: 400; font-family: var(--font-sans); font-size: 10.5px; color: var(--muted); }
+  .tbl-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 12px; }
+
+  .notes { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; margin-top: 20px; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+  .note h3 { font-family: var(--font-display); font-size: 21px; margin-bottom: 8px; }
+  .note h4 { font-size: 13px; font-weight: 700; margin: 12px 0 4px; }
+  .note p, .note li { font-size: 12.8px; color: var(--ink-2); line-height: 1.75; }
+  .note ul { margin: 0; padding-left: 18px; }
+  .note .small { font-size: 12px; color: var(--muted); }
+  .note a.link { color: var(--accent); border-bottom: 1px dashed currentColor; }
+  .note a.link:hover { border-bottom-style: solid; }
+
+  footer { max-width: 1180px; margin: 0 auto; padding: 26px 24px 44px; color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 980px) {
+    .charts { grid-template-columns: 1fr; }
+    .notes { grid-template-columns: 1fr; }
+    .stat-row { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 640px) {
+    main { padding: 0 16px 44px; }
+    .topbar-inner { padding: 10px 16px; }
+    .brand small { display: none; }
+    .tool-hero { padding: 30px 0 18px; }
+    .stat b { font-size: 24px; }
+    .brow { grid-template-columns: 132px 1fr 42px; gap: 7px; }
+    .blabel b { font-size: 11px; }
+    .blabel span { font-size: 10px; }
+    .chart-card { padding: 16px 14px 14px; }
+    .table-card { padding: 16px 12px 12px; }
+    .search { width: 100%; }
+    .table-tools { width: 100%; }
+    .stat-row { gap: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../" aria-label="返回主页">
+      <span class="brand-mark">Z</span>
+      <span>ZengQingyu <small>/ 小工具</small></span>
+    </a>
+    <nav class="nav" aria-label="导航">
+      <a href="../">← 返回主页</a>
+      <a class="ext" href="../local-llm-calculator/">本地大模型计算器</a>
+      <a class="ext" href="../power-calculator/">电脑功率计算器</a>
+      <a class="ext" href="https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard" target="_blank" rel="noopener">原版 Space ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="tool-hero">
+    <p class="eyebrow">Leaderboard · 本地大模型</p>
+    <h1>Local LLM Leaderboard<span>本地大模型排行榜 · 哪台电脑跑得动、谁更强</span></h1>
+    <p class="lead">汇总 Hugging Face 上 <strong>OpenEvals / local-llm-leaderboard</strong> 的实测排行：覆盖 Qwen4、Qwen3.8-Flash-Next、DeepSeek-V4.1-Flash、Inkling 2 Mini、Flint v1.1、Muse Glimmer 1.5、NemoChonk Nano、GLM-5.4 等模型的量化版与微调版。</p>
+    <div class="hero-meta">
+      <span class="pill"><i></i>最后更新 2026-12-25 04:11 UTC</span>
+      <span class="pill">Intelligence index v0.1 preview</span>
+      <span class="pill">DeepSWE 113 题 + Terminal-Bench 2.1 88 题</span>
+    </div>
+  </section>
+
+  <section class="stat-row" aria-label="概览">
+    <div class="stat accent"><span>上榜运行</span><b id="statRuns">80</b></div>
+    <div class="stat"><span>基座模型</span><b id="statBases">10</b></div>
+    <div class="stat"><span>最高 Intelligence index</span><b id="statTop">81.25</b></div>
+    <div class="stat"><span>最快平均每题耗时</span><b id="statFast">10.3<small>分钟</small></b></div>
+  </section>
+
+  <div class="card legend-bar">
+    <span class="legend-title">按基座模型着色 · 点击筛选</span>
+    <div class="legend-chips" id="baseLegend"></div>
+  </div>
+
+  <section class="charts">
+    <div class="card chart-card">
+      <div class="chart-head">
+        <h3>Intelligence index <small>v0.1 preview</small></h3>
+        <span>越高越好 ↑</span>
+      </div>
+      <p class="chart-desc">Index = (DeepSWE 通过率 + Terminal-Bench 2.1 得分) / 2，同一运行多次尝试取平均；灰条为 API 参照。误差线：95% 区间。</p>
+      <div class="bar-chart" id="indexChart"></div>
+      <div class="chart-foot"><span id="indexFoot"></span><span>条形颜色 = 基座模型</span></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="chart-head">
+        <h3>Time per task <small>每题平均耗时</small></h3>
+        <span>越低越好 ↓</span>
+      </div>
+      <p class="chart-desc">每个 run 在 DeepSWE 题目上的平均 agent 墙钟时间（分钟）；耗时受 serving 方式影响，仅供参考。</p>
+      <div class="bar-chart" id="timeChart"></div>
+      <div class="chart-foot"><span id="timeFoot"></span><span>灰条 = API 参照</span></div>
+    </div>
+  </section>
+
+  <section class="card table-card" id="full-table">
+    <div class="table-toolbar">
+      <div>
+        <h3>完整榜单 <small style="font-family:var(--font-sans);font-size:12px;color:var(--muted);font-weight:500">80 个运行</small></h3>
+        <p>点击表头可以排序；搜索模型、基座或引擎名。</p>
+      </div>
+      <div class="table-tools">
+        <div class="search">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2 17 17"/></svg>
+          <input id="search" type="search" placeholder="搜索模型 / 基座 / 引擎…" autocomplete="off">
+        </div>
+        <label class="check"><input type="checkbox" id="localOnly"> 仅本地运行</label>
+        <button class="btn" id="exportCsv">导出 CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="lbTable">
+        <thead>
+          <tr>
+            <th data-sort="rank" class="sorted">#</th>
+            <th data-sort="model">模型 <span class="arrow"></span></th>
+            <th data-sort="base">基座模型 <span class="arrow"></span></th>
+            <th data-sort="engine">引擎 <span class="arrow"></span></th>
+            <th data-sort="index">Intelligence index <span class="arrow"></span></th>
+            <th data-sort="ds">DeepSWE <span class="arrow"></span></th>
+            <th data-sort="tb">Terminal-Bench 2.1 <span class="arrow"></span></th>
+            <th data-sort="api">类型 <span class="arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
+    </div>
+    <div class="tbl-foot">
+      <span id="rowCount"></span>
+      <span>来源：OpenEvals/local-llm-leaderboard · Hugging Face Space</span>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="note">
+      <h3>怎么看这份榜单</h3>
+      <ul>
+        <li><b>Intelligence index</b>：把 DeepSWE（113 个真实工程任务）通过率与 Terminal-Bench 2.1（88 个终端任务）得分各占一半，综合成 0–100 的指数，只给两个基准都跑完的运行排名。</li>
+        <li><b>DeepSWE / Terminal-Bench</b>：分别是两个基准的第一次尝试成绩；括号内为该运行的 95% 置信区间。</li>
+        <li><b>本地 vs API</b>：标灰/斜纹的是走云端 API 的参照跑分，用来对比「本地能跑到什么水平」，不参与本地模型的推荐。</li>
+        <li><b>同一基座的不同量化</b>：比如 DeepSeek-V4.1-Flash 的 Q2_K_XL 与 IQ2_XXS，看看缩减多少显存会损失多少分。</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>数据与复刻说明</h3>
+      <p>本页是受 <a class="link" href="https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard" target="_blank" rel="noopener">OpenEvals / local-llm-leaderboard</a> 启发的个人复刻版，数据取自该 Space 公开的 <code>index.json</code>、<code>results.json</code>（更新于 2026-12-25 04:11 UTC），只做展示与整理；评测归原作者所有。</p>
+      <h4>计算方式</h4>
+      <p class="small">index = (DeepSWE pass rate + Terminal-Bench 2.1 score) / 2；原文为：「Index = (DeepSWE-113 + Terminal-Bench 2.1) / 2, both with Pi, up to 3 attempts per task…」。每次尝试未得分（超时/上下文耗尽）记 0，基础设施故障不计入。</p>
+      <h4>想自己试试？</h4>
+      <p class="small">搭配我的 <a class="link" href="../local-llm-calculator/">本地大模型计算器</a>，输入显存和内存，看看你的电脑能跑哪个档位。</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>© 2026 ZengQingyu · 用 HTML 手写</span>
+  <span><a href="../">返回个人主页</a></span>
+</footer>
+
+<script src="data.js"></script>
+<script>
+  /* ───────── 基础 ───────── */
+  const LB = window.LLM_LB || { rows: [], unranked: [], times: [], bases: [] };
+  const PALETTE = ['#d9532b', '#1f6f6b', '#e0a33a', '#7a6fb5', '#3d7fa6', '#d97a4a', '#2f8f7f', '#b3748f', '#8a9a5b', '#9b9183', '#5a8f4a', '#b06a5a'];
+  const baseColor = {};
+  LB.bases.forEach((b, i) => { baseColor[b] = PALETTE[i % PALETTE.length]; });
+
+  const state = { base: null, search: '', localOnly: false, sortKey: 'rank', sortDir: 1 };
+  const $ = s => document.querySelector(s);
+  const fmt = (v, digits) => v == null ? '—' : Number(v).toFixed(digits == null ? 2 : digits);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  /* ───────── 概览统计 ───────── */
+  const topRow = LB.rows.slice().sort((a, b) => b.index - a.index)[0];
+  const fast = LB.times.slice().sort((a, b) => a.min - b.min)[0];
+  $('#statRuns').textContent = LB.rows.length;
+  $('#statBases').textContent = LB.bases.length;
+  $('#statTop').textContent = topRow ? fmt(topRow.index, 2) : '—';
+  $('#statFast').innerHTML = fast ? (fast.min + '<small>分钟</small>') : '—';
+
+  /* ───────── 图例 ───────── */
+  function renderLegend() {
+    $('#baseLegend').innerHTML = LB.bases.map(b =>
+      `<button class="lchip${state.base === b ? ' active' : ''}" data-base="${esc(b)}"><i style="background:${baseColor[b]}"></i>${esc(b)}</button>`
+    ).join('');
+  }
+  $('#baseLegend').addEventListener('click', e => {
+    const btn = e.target.closest('.lchip');
+    if (!btn) return;
+    state.base = state.base === btn.dataset.base ? null : btn.dataset.base;
+    renderLegend(); renderCharts(); renderTable();
+  });
+
+  /* ───────── 图表 ───────── */
+  function barRow(label, sub, pct, color, valText, opts) {
+    opts = opts || {};
+    let ci = '';
+    if (opts.ciLow != null && opts.ciHigh != null) {
+      const l = Math.max(0, opts.ciLow), w = Math.max(0.5, opts.ciHigh - opts.ciLow);
+      ci = `<div class="bci" style="left:${l}%;width:${w}%;color:${color}"></div>`;
+    }
+    return `<div class="brow">
+      <div class="blabel" title="${esc(label)}"><b>${esc(label)}</b><span>${esc(sub)}</span></div>
+      <div class="btrack"><div class="bfill${opts.api ? ' api' : ''}" style="width:${pct}%;background:${color}"></div>${ci}</div>
+      <div class="bval">${valText}</div>
+    </div>`;
+  }
+
+  function renderCharts() {
+    /* Intelligence index 图：前 15 */
+    let rows = LB.rows.slice();
+    if (state.base) rows = rows.filter(r => r.base === state.base);
+    rows.sort((a, b) => b.index - a.index);
+    const topN = rows.slice(0, 15);
+    $('#indexChart').innerHTML = topN.map(r => barRow(
+      r.model, r.base + ' · ' + r.engine, Math.max(2, Math.min(100, r.index)), baseColor[r.base] || '#9b9183',
+      fmt(r.index, 2), { ciLow: r.il, ciHigh: r.ih, api: r.api }
+    )).join('');
+    $('#indexFoot').textContent = `显示 ${topN.length} / ${rows.length} 个运行（全部 ${LB.rows.length} 个）`;
+
+    /* Time per task 图 */
+    let times = LB.times.slice();
+    if (state.base) times = times.filter(t => t.base === state.base);
+    times.sort((a, b) => a.min - b.min);
+    const topT = times.slice(0, 14);
+    const maxMin = topT.length ? Math.max.apply(null, topT.map(t => t.min)) : 1;
+    $('#timeChart').innerHTML = topT.length
+      ? topT.map(t => barRow(t.m, (t.base || '—') + (t.api ? ' · API' : ' · 本地'), Math.max(2, Math.round(t.min / maxMin * 100)), baseColor[t.base] || '#9b9183', t.min.toFixed(1) + ' min', { api: t.api })).join('')
+      : '<p class="chart-desc" style="margin:0">当前筛选下没有耗时数据。</p>';
+    $('#timeFoot').textContent = `显示最快 ${topT.length} / ${LB.totalRunsWithTime || LB.times.length} 个 run`;
+  }
+
+  /* ───────── 表格 ───────── */
+  function filteredRows() {
+    const q = state.search.trim().toLowerCase();
+    return LB.rows.filter(r => {
+      if (state.base && r.base !== state.base) return false;
+      if (state.localOnly && r.api) return false;
+      if (q) {
+        const hay = (r.model + ' ' + r.base + ' ' + r.engine).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      let va = a[state.sortKey], vb = b[state.sortKey];
+      if (state.sortKey === 'api') { va = va ? 1 : 0; vb = vb ? 1 : 0; }
+      if (typeof va === 'string') return va.localeCompare(vb) * state.sortDir;
+      return ((va == null ? -1e9 : va) - (vb == null ? -1e9 : vb)) * state.sortDir;
+    });
+  }
+
+  function ciText(low, high) { return low == null || high == null ? '' : `${low}–${high}`; }
+
+  function renderTable() {
+    const rows = filteredRows();
+    $('#lbBody').innerHTML = rows.map(r => {
+      const color = baseColor[r.base] || '#9b9183';
+      return `<tr>
+        <td class="rank${r.rank === 1 ? ' top1' : ''}">${r.rank}</td>
+        <td><div class="mcell"><span class="mdot" style="background:${color}"></span><div class="mname">${esc(r.model)}<small>${r.attempts > 1 ? ('共 ' + r.attempts + ' 次完整尝试') : '单次运行'} · harness ${esc(r.harness || 'Pi')}</small></div></div></td>
+        <td><span class="tag" style="border-color:${color}55"><i class="mdot" style="background:${color};display:inline-block;margin-right:5px;width:6px;height:6px"></i>${esc(r.base)}</span></td>
+        <td><span class="tag">${esc(r.engine)}</span></td>
+        <td><span class="num">${fmt(r.index, 2)}<small>95% CI ${ciText(r.il, r.ih)}</small></span></td>
+        <td><span class="num">${fmt(r.ds, 1)}<small>95% CI ${ciText(r.dsl, r.dsh)}</small></span></td>
+        <td><span class="num">${fmt(r.tb, 1)}<small>95% CI ${ciText(r.tbl, r.tbh)}</small></span></td>
+        <td><span class="tag ${r.api ? 'api' : 'local'}">${r.api ? 'API 参照' : '本地运行'}</span></td>
+      </tr>`;
+    }).join('');
+    $('#rowCount').textContent = `显示 ${rows.length} / ${LB.rows.length} 个运行` + (state.base ? `（基座：${state.base}）` : '');
+  }
+
+  document.querySelectorAll('#lbTable thead th').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.sort;
+      if (state.sortKey === key) state.sortDir *= -1;
+      else { state.sortKey = key; state.sortDir = (key === 'rank' || key === 'model' || key === 'base' || key === 'engine' || key === 'api') ? 1 : -1; }
+      document.querySelectorAll('#lbTable thead th').forEach(x => {
+        x.classList.remove('sorted');
+        const a = x.querySelector('.arrow'); if (a) a.textContent = '';
+      });
+      th.classList.add('sorted');
+      const arrow = th.querySelector('.arrow'); if (arrow) arrow.textContent = state.sortDir > 0 ? '▲' : '▼';
+      renderTable();
+    });
+  });
+
+  $('#search').addEventListener('input', e => { state.search = e.target.value; renderTable(); });
+  $('#localOnly').addEventListener('change', e => { state.localOnly = e.target.checked; renderTable(); });
+
+  $('#exportCsv').addEventListener('click', () => {
+    const rows = filteredRows();
+    const head = ['rank', 'model', 'base_model', 'engine', 'index', 'index_ci_low', 'index_ci_high', 'deepswe', 'deepswe_ci_low', 'deepswe_ci_high', 'terminal_bench_2_1', 'tb21_ci_low', 'tb21_ci_high', 'type'];
+    const lines = [head.join(',')];
+    rows.forEach(r => {
+      const vals = [r.rank, r.model, r.base, r.engine, r.index, r.il, r.ih, r.ds, r.dsl, r.dsh, r.tb, r.tbl, r.tbh, r.api ? 'API reference' : 'local'];
+      lines.push(vals.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(','));
+    });
+    const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'local-llm-leaderboard.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  });
+
+  renderLegend();
+  renderCharts();
+  renderTable();
+</script>
+</body>
+</html>
