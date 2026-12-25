@@ -293,6 +293,7 @@ const qtable = $('#qtable'), tableCtx = $('#tableCtx');
 function presetLabel(g) {
   if (g.id === 'custom' || g.id === 'igpu') return g.name;
   if (g.unified) return g.name + ' · 可用 ' + g.vram + 'GB';
+  if (g.name.indexOf('显存') >= 0) return g.name;
   return g.name + '（' + g.vram + 'GB 显存 + ' + g.ram + 'GB 内存）';
 }
 
