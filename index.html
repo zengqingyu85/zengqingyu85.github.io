@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZengQingyu · 个人主页</title>
-<meta name="description" content="ZengQingyu 的个人主页：年度猫格手帐、科研绘图图谱 · 配色色卡库等作品。">
+<meta name="description" content="ZengQingyu 的个人主页：年度猫格手帐、科研绘图图谱 · 配色色卡库、电脑功率计算器、本地大模型显存/内存/速度计算器。">
 <meta property="og:title" content="ZengQingyu · 个人主页">
-<meta property="og:description" content="年度猫格手帐、科研绘图图谱 · 配色色卡库 —— 一些在线的小作品。">
+<meta property="og:description" content="年度猫格手帐、科研绘图图谱 · 配色色卡库、电脑功率计算器、本地大模型计算器 —— 一些在线的小工具。">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23E2572B'/%3E%3Ctext x='32' y='45' font-size='36' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3EZ%3C/text%3E%3C/svg%3E">
 <style>
@@ -260,9 +260,9 @@
     <div class="hero-copy">
       <p class="eyebrow">Personal Site · 个人主页</p>
       <h1>Hi，我是 <em>ZengQingyu</em>。</h1>
-      <p class="hero-sub">喜欢动手把想法做成能点、能玩的小东西 —— 一本年度猫格手帐，一套给科研人用的配色图谱，都放在这里。</p>
+      <p class="hero-sub">喜欢动手把想法做成能点、能玩的小东西 —— 一本年度猫格手帐，一套给科研人用的配色图谱，还有两只装机与本地大模型的小计算器，都放在这里。</p>
       <div class="hero-meta">
-        <span class="pill"><i></i>2 个在线作品</span>
+        <span class="pill"><i></i>4 个在线作品</span>
         <span class="pill">纯静态 · 免安装</span>
         <span class="pill">托管于 GitHub Pages</span>
       </div>
@@ -330,6 +330,46 @@
         </div>
       </article>
 
+      <article class="project">
+        <a class="shot" href="https://zengqingyu85.github.io/power-calculator/" target="_blank" rel="noopener" aria-label="打开 电脑功率计算器">
+          <img src="assets/power-calculator.jpg" alt="电脑功率计算器页面截图" loading="lazy">
+        </a>
+        <div class="project-body">
+          <p class="project-kicker"><i></i>Tool · 装机</p>
+          <h3>电脑功率计算器</h3>
+          <p class="project-desc">选好 CPU、显卡与内存硬盘，实时算出整机峰值功耗、典型游戏负载和建议电源瓦数，还能顺手估一估电费。内置 30 多款热门 CPU / 显卡预设。</p>
+          <div class="tags">
+            <span class="tag">装机</span>
+            <span class="tag">电源瓦数</span>
+            <span class="tag">功耗估算</span>
+          </div>
+          <div class="project-actions">
+            <a class="link-btn" href="https://zengqingyu85.github.io/power-calculator/" target="_blank" rel="noopener">打开工具 ↗</a>
+            <a class="link-btn ghost" href="https://github.com/zengqingyu85/zengqingyu85.github.io/tree/main/power-calculator" target="_blank" rel="noopener">源码</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="project">
+        <a class="shot" href="https://zengqingyu85.github.io/local-llm-calculator/" target="_blank" rel="noopener" aria-label="打开 本地大模型显存/内存与速度计算器">
+          <img src="assets/local-llm-calculator.jpg" alt="本地大模型显存/内存与速度计算器页面截图" loading="lazy">
+        </a>
+        <div class="project-body">
+          <p class="project-kicker"><i></i>Tool · 本地大模型</p>
+          <h3>我的电脑能跑本地大模型吗？</h3>
+          <p class="project-desc">输入显存、系统内存和上下文长度（8K–128K），测算 Qwen3.8-Flash-Next 的适配量化档位、KV 缓存占用与预计生成速度。覆盖 12 款常见显卡与 Mac 统一内存。</p>
+          <div class="tags">
+            <span class="tag">本地大模型</span>
+            <span class="tag">显存 / 内存</span>
+            <span class="tag">速度估算</span>
+          </div>
+          <div class="project-actions">
+            <a class="link-btn" href="https://zengqingyu85.github.io/local-llm-calculator/" target="_blank" rel="noopener">打开工具 ↗</a>
+            <a class="link-btn ghost" href="https://github.com/zengqingyu85/zengqingyu85.github.io/tree/main/local-llm-calculator" target="_blank" rel="noopener">源码</a>
+          </div>
+        </div>
+      </article>
+
     </div>
   </section>
 
@@ -337,7 +377,7 @@
   <section class="about" id="about">
     <div>
       <h3>关于</h3>
-      <p>一个喜欢在研究之外折腾点小作品的开发者。这里放的是我觉得好玩、也有点用的东西——一个用来认识自己的手帐小游戏，一个帮科研人省时间的配色工具。更多代码和想法都在 GitHub。</p>
+      <p>一个喜欢在研究之外折腾点小作品的开发者。这里放的是我觉得好玩、也有点用的东西——一个用来认识自己的手帐小游戏、一个帮科研人省时间的配色工具，还有两个装机时能用上的小计算器。更多代码和想法都在 GitHub。</p>
     </div>
     <div class="about-links">
       <a class="link-btn ghost" href="https://github.com/zengqingyu85" target="_blank" rel="noopener">GitHub · zengqingyu85 ↗</a>

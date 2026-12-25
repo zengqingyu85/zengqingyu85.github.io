@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电脑功率计算器 · 整机功耗与电源瓦数</title>
+<meta name="description" content="选好 CPU、显卡、内存、硬盘与风扇，估算整机峰值功耗、典型游戏负载与建议电源额定功率，并估算电费。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9532b'/%3E%3Ctext x='32' y='45' font-size='36' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3EZ%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbf9f4; --panel: #ffffff; --panel-2: #f6f3ec;
+    --ink: #1c1a17; --ink-2: #45413a; --muted: #7b7468;
+    --line: rgba(28, 24, 16, .11); --line-2: rgba(28, 24, 16, .06);
+    --accent: #d9532b; --accent-ink: #ffffff; --accent-soft: rgba(217, 83, 43, .1);
+    --teal: #1f6f6b; --teal-soft: rgba(31, 111, 107, .1);
+    --amber: #a3620c; --amber-soft: rgba(214, 144, 22, .13);
+    --shadow: 0 1px 2px rgba(30, 24, 12, .04), 0 18px 44px -24px rgba(30, 24, 12, .3);
+    --radius: 22px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "STSong", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Code", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215; --panel: #1a1d22; --panel-2: #21252b;
+      --ink: #ece9e1; --ink-2: #cfcac0; --muted: #938d82;
+      --line: rgba(255, 255, 255, .11); --line-2: rgba(255, 255, 255, .06);
+      --accent: #f08458; --accent-ink: #1d1208; --accent-soft: rgba(240, 132, 88, .13);
+      --teal: #7fc9c3; --teal-soft: rgba(127, 201, 195, .1);
+      --amber: #e2ac55; --amber-soft: rgba(226, 172, 85, .14);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 18px 44px -24px rgba(0, 0, 0, .8);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans); color: var(--ink); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, h4, p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select { font: inherit; color: inherit; }
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+
+  .topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
+  .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .01em; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--font-display); font-size: 17px; font-weight: 700; box-shadow: 0 6px 14px -6px rgba(217, 83, 43, .6); }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 2px; }
+  .nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .nav a { font-size: 13px; color: var(--ink-2); padding: 7px 13px; border-radius: 999px; transition: background .15s, color .15s; white-space: nowrap; }
+  .nav a:hover { background: var(--accent-soft); color: var(--accent); }
+  .nav a.ext { border: 1px solid var(--line); background: var(--panel); }
+  .nav a.ext:hover { border-color: var(--ink); color: var(--ink); background: var(--panel); }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 0 24px 56px; }
+  .tool-hero { padding: 44px 0 26px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+  .eyebrow::before { content: ''; width: 22px; height: 2px; background: currentColor; border-radius: 2px; }
+  .tool-hero h1 { font-family: var(--font-display); font-size: clamp(28px, 4.2vw, 46px); line-height: 1.2; letter-spacing: -.02em; font-weight: 700; }
+  .tool-hero .lead { margin-top: 14px; max-width: 62ch; color: var(--ink-2); font-size: 15.5px; line-height: 1.75; }
+
+  .app { display: grid; grid-template-columns: .86fr 1.14fr; gap: 22px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .form-card { padding: 24px 24px 22px; display: flex; flex-direction: column; gap: 15px; position: sticky; top: 76px; }
+  .form-card h3 { font-family: var(--font-display); font-size: 22px; }
+  .group-label { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .field { display: flex; flex-direction: column; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  select, input[type="number"] {
+    width: 100%; height: 42px; padding: 0 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+    outline: none; font-size: 14px; transition: border-color .15s, box-shadow .15s;
+  }
+  select:focus, input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 9px; font-size: 13px; color: var(--muted); font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active { background: var(--panel); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .divider { height: 1px; background: var(--line-2); margin: 2px 0; }
+
+  .result { display: flex; flex-direction: column; gap: 16px; }
+  .psu-card { padding: 24px 26px 22px; display: flex; align-items: center; gap: 26px; flex-wrap: wrap; position: relative; overflow: hidden; }
+  .psu-card::after { content: ''; position: absolute; right: -70px; top: -80px; width: 240px; height: 240px; border-radius: 50%; background: var(--accent-soft); filter: blur(10px); pointer-events: none; }
+  .gauge { position: relative; width: 150px; height: 150px; flex-shrink: 0; z-index: 1; }
+  .gauge svg { width: 150px; height: 150px; transform: rotate(-90deg); }
+  .gauge .ring-bg { fill: none; stroke: var(--panel-2); stroke-width: 13; }
+  .gauge .ring-fg { fill: none; stroke: var(--accent); stroke-width: 13; stroke-linecap: round; transition: stroke-dasharray .4s cubic-bezier(.2, .8, .2, 1); }
+  .gauge-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gauge-text b { font-family: var(--font-display); font-size: 38px; line-height: 1; letter-spacing: -.02em; }
+  .gauge-text b small { font-family: var(--font-sans); font-size: 15px; font-weight: 600; margin-left: 2px; }
+  .gauge-text span { font-size: 11.5px; color: var(--muted); margin-top: 5px; letter-spacing: .04em; }
+  .psu-info { flex: 1; min-width: 240px; z-index: 1; }
+  .psu-info .eyebrow { margin-bottom: 8px; }
+  .psu-info h2 { font-family: var(--font-display); font-size: 27px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+  .psu-info h2 em { font-style: normal; color: var(--accent); }
+  .psu-info .desc { color: var(--ink-2); font-size: 13.5px; margin-top: 8px; line-height: 1.7; }
+  .metric-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .metric { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 13px; padding: 10px 12px; }
+  .metric span { display: block; font-size: 11.5px; color: var(--muted); }
+  .metric b { display: block; font-size: 22px; font-weight: 700; line-height: 1.25; margin-top: 2px; }
+  .metric b small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .metric.peak b { color: var(--accent); }
+
+  .breakdown-card, .bill-card { padding: 22px 24px 20px; }
+  .breakdown-card h3, .bill-card h3 { font-family: var(--font-display); font-size: 21px; margin-bottom: 4px; }
+  .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+  .bar-list { display: flex; flex-direction: column; gap: 11px; }
+  .bar-item { display: grid; grid-template-columns: 86px 1fr 96px; align-items: center; gap: 12px; font-size: 13px; }
+  .bar-name { color: var(--ink-2); }
+  .bar-track { height: 12px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width .35s cubic-bezier(.2, .8, .2, 1); }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .bar-val b { color: var(--ink); font-weight: 600; }
+
+  .bill-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .bill-input { display: flex; flex-direction: column; gap: 6px; }
+  .bill-input label { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .bill-input input { width: 118px; height: 40px; }
+  .bill-out { margin-left: auto; text-align: right; }
+  .bill-out span { display: block; font-size: 11.5px; color: var(--muted); }
+  .bill-out b { font-family: var(--font-display); font-size: 32px; line-height: 1.15; letter-spacing: -.01em; }
+  .bill-out b small { font-family: var(--font-sans); font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .bill-out em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .note h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+  .note p, .note li { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+  .note ul { margin: 0; padding-left: 18px; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 26px 24px 44px; color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .form-card { position: static; }
+    .notes { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    main { padding: 0 16px 44px; }
+    .topbar-inner { padding: 10px 16px; }
+    .brand small { display: none; }
+    .tool-hero { padding: 30px 0 20px; }
+    .psu-card { padding: 20px 18px; gap: 16px; }
+    .gauge, .gauge svg { width: 124px; height: 124px; }
+    .gauge-text b { font-size: 32px; }
+    .metric b { font-size: 18px; }
+    .bar-item { grid-template-columns: 70px 1fr 84px; gap: 8px; font-size: 12.5px; }
+    .bill-out { margin-left: 0; text-align: left; }
+    .field-row.three { grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../" aria-label="返回主页">
+      <span class="brand-mark">Z</span>
+      <span>ZengQingyu <small>/ 小工具</small></span>
+    </a>
+    <nav class="nav" aria-label="导航">
+      <a href="../">← 返回主页</a>
+      <a class="ext" href="../local-llm-calculator/">本地大模型计算器</a>
+      <a class="ext" href="https://github.com/zengqingyu85/zengqingyu85.github.io" target="_blank" rel="noopener">源码 ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="tool-hero">
+    <p class="eyebrow">Tool · 装机</p>
+    <h1>电脑功率计算器</h1>
+    <p class="lead">选好 CPU 和显卡，加上内存、硬盘、风扇与散热方式，立刻算出整机的峰值功耗、典型游戏负载，以及该配多大的电源。</p>
+  </section>
+
+  <section class="app">
+    <!-- 配置 -->
+    <div class="card form-card">
+      <h3>你的配置</h3>
+      <div class="field">
+        <label class="group-label" for="cpuSel">CPU</label>
+        <select id="cpuSel"></select>
+      </div>
+      <div class="field">
+        <label class="group-label" for="gpuSel">显卡</label>
+        <select id="gpuSel"></select>
+      </div>
+      <div class="divider"></div>
+      <div class="field-row three">
+        <div class="field">
+          <span class="group-label">内存条 × 4W</span>
+          <input id="mem" type="number" min="0" max="8" step="1" value="2">
+        </div>
+        <div class="field">
+          <span class="group-label">SSD × 5W</span>
+          <input id="ssd" type="number" min="0" max="8" step="1" value="2">
+        </div>
+        <div class="field">
+          <span class="group-label">机械硬盘 × 8W</span>
+          <input id="hdd" type="number" min="0" max="8" step="1" value="0">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <span class="group-label">机箱风扇 × 3W</span>
+          <input id="fans" type="number" min="0" max="12" step="1" value="4">
+        </div>
+        <div class="field">
+          <span class="group-label">其他 / 灯效 (W)</span>
+          <input id="extra" type="number" min="0" max="200" step="1" value="10">
+        </div>
+      </div>
+      <div class="field">
+        <span class="group-label">CPU 散热方式</span>
+        <div class="seg" id="coolSeg" role="group" aria-label="CPU 散热方式">
+          <button data-cool="5" class="active">风冷</button>
+          <button data-cool="15">240 水冷</button>
+          <button data-cool="20">360 水冷</button>
+        </div>
+      </div>
+      <p class="hint">主板与供电按 40W 计。清单里没有的型号，选最接近的一档即可。</p>
+    </div>
+
+    <!-- 结果 -->
+    <div class="result">
+      <div class="card psu-card">
+        <div class="gauge" aria-hidden="true">
+          <svg viewBox="0 0 150 150">
+            <circle class="ring-bg" cx="75" cy="75" r="58"></circle>
+            <circle class="ring-fg" id="ring" cx="75" cy="75" r="58"></circle>
+          </svg>
+          <div class="gauge-text">
+            <b id="psuNum">750<small>W</small></b>
+            <span>建议电源额定功率</span>
+          </div>
+        </div>
+        <div class="psu-info">
+          <p class="eyebrow">估算结果</p>
+          <h2>建议 <em id="psuTitle">750W</em> 电源</h2>
+          <p class="desc" id="psuDesc">整机峰值约 512W，按 1.25 倍余量估算并向上取标准瓦数。</p>
+          <div class="metric-row">
+            <div class="metric peak"><span>整机峰值</span><b id="peakW">512<small>W</small></b></div>
+            <div class="metric"><span>典型游戏负载</span><b id="gameW">420<small>W</small></b></div>
+            <div class="metric"><span>待机 / 轻载</span><b id="idleW">65<small>W</small></b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card breakdown-card">
+        <h3>功耗构成（按峰值）</h3>
+        <p class="sub">每一块的峰值功率占比 —— 显卡和 CPU 通常是绝对大户。</p>
+        <div class="bar-list" id="barList"></div>
+      </div>
+
+      <div class="card bill-card">
+        <h3>电费估算</h3>
+        <p class="sub">按每天使用时长的一半处于典型负载、一半处于待机估算。</p>
+        <div class="bill-grid">
+          <div class="bill-input">
+            <label for="hours">每天使用 (小时)</label>
+            <input id="hours" type="number" min="0" max="24" step="0.5" value="4">
+          </div>
+          <div class="bill-input">
+            <label for="price">电价 (元 / 度)</label>
+            <input id="price" type="number" min="0" max="5" step="0.05" value="0.6">
+          </div>
+          <div class="bill-out">
+            <span>预估电费</span>
+            <b id="billMonth">0<small>元 / 月</small></b>
+            <em id="billYear">约 0 元 / 年</em>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="note">
+      <h4>计算方式</h4>
+      <ul>
+        <li><b>峰值功耗</b> = CPU 峰值 + 显卡 TGP + 主板 40W + 内存 4W/条 + SSD 5W/块 + 机械盘 8W/块 + 风扇 3W/个 + 散热器 + 其他。</li>
+        <li><b>典型游戏负载</b>：CPU 按 60%、显卡按 90%、其他配件按 50–100% 估算。</li>
+        <li><b>建议电源</b>：取「峰值 × 1.25」后向上靠到常见额定瓦数（450 / 500 / 550 / 650 / 750 / 850 / 1000W …）。</li>
+        <li>高负载瞬时功耗（microsecond spike）可能达到 TGP 的 1.5–2 倍，好电源的余量就是给这个准备的。</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>说明</h4>
+      <p>本页是受 PPLP 等在线功率计算器启发而做的个人复刻版。CPU 与显卡功耗为公开资料整理的参考峰值，非公版显卡、超频、风扇曲线、外设和 PCIe 扩展卡都会带来额外浮动；结果仅供装机选电源与估算电费参考，请以硬件厂商规格为准。</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>© 2026 ZengQingyu · 用 HTML 手写</span>
+  <span><a href="../">返回个人主页</a></span>
+</footer>
+
+<script>
+  /* ───────── 数据 ───────── */
+  const CPUS = [
+    { group: 'Intel', name: 'Core Ultra 9 285K', peak: 250, idle: 20 },
+    { group: 'Intel', name: 'Core Ultra 7 265K', peak: 250, idle: 18 },
+    { group: 'Intel', name: 'Core Ultra 5 245K', peak: 159, idle: 16 },
+    { group: 'Intel', name: 'Core i9-14900K', peak: 253, idle: 20 },
+    { group: 'Intel', name: 'Core i7-14700K', peak: 253, idle: 18 },
+    { group: 'Intel', name: 'Core i5-14600K', peak: 181, idle: 15 },
+    { group: 'Intel', name: 'Core i5-13400F', peak: 148, idle: 14 },
+    { group: 'Intel', name: 'Core i5-12400F', peak: 117, idle: 13 },
+    { group: 'AMD', name: 'Ryzen 9 9950X3D', peak: 230, idle: 22 },
+    { group: 'AMD', name: 'Ryzen 9 9950X', peak: 230, idle: 20 },
+    { group: 'AMD', name: 'Ryzen 9 9900X', peak: 162, idle: 18 },
+    { group: 'AMD', name: 'Ryzen 7 9800X3D', peak: 162, idle: 16 },
+    { group: 'AMD', name: 'Ryzen 7 9700X', peak: 88, idle: 14 },
+    { group: 'AMD', name: 'Ryzen 5 9600X', peak: 88, idle: 13 },
+    { group: 'AMD', name: 'Ryzen 7 7800X3D', peak: 120, idle: 15 },
+    { group: 'AMD', name: 'Ryzen 5 7500F', peak: 88, idle: 13 },
+    { group: 'AMD', name: 'Ryzen 5 5600', peak: 88, idle: 12 }
+  ];
+  const GPUS = [
+    { group: 'NVIDIA', name: 'GeForce RTX 5090', tgp: 575, idle: 25 },
+    { group: 'NVIDIA', name: 'GeForce RTX 5080', tgp: 360, idle: 20 },
+    { group: 'NVIDIA', name: 'GeForce RTX 5070 Ti', tgp: 300, idle: 18 },
+    { group: 'NVIDIA', name: 'GeForce RTX 5070', tgp: 250, idle: 16 },
+    { group: 'NVIDIA', name: 'GeForce RTX 5060 Ti 16GB', tgp: 180, idle: 14 },
+    { group: 'NVIDIA', name: 'GeForce RTX 5060', tgp: 145, idle: 12 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4090', tgp: 450, idle: 22 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4080 SUPER', tgp: 320, idle: 18 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4070 Ti SUPER', tgp: 285, idle: 16 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4070 SUPER', tgp: 220, idle: 14 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4070', tgp: 200, idle: 13 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4060 Ti', tgp: 160, idle: 12 },
+    { group: 'NVIDIA', name: 'GeForce RTX 4060', tgp: 115, idle: 10 },
+    { group: 'AMD', name: 'Radeon RX 9070 XT', tgp: 304, idle: 18 },
+    { group: 'AMD', name: 'Radeon RX 9070', tgp: 220, idle: 15 },
+    { group: 'AMD', name: 'Radeon RX 7900 XTX', tgp: 355, idle: 20 },
+    { group: 'AMD', name: 'Radeon RX 7800 XT', tgp: 263, idle: 16 },
+    { group: 'AMD', name: 'Radeon RX 7600', tgp: 165, idle: 12 },
+    { group: '核显', name: '无独立显卡（核显）', tgp: 0, idle: 0 }
+  ];
+  const PSU_STEPS = [450, 500, 550, 650, 750, 850, 1000, 1200, 1500, 1600, 2000, 2500];
+  const BAR_COLORS = ['#d9532b', '#e58a3a', '#d9b13b', '#2f8f7f', '#3d7fa6', '#7a6fb5', '#9b9183'];
+
+  const state = { cpuIdx: 5, gpuIdx: 10, cool: 5 }; // i5-14600K / RTX 4070 SUPER / 风冷
+
+  const $ = s => document.querySelector(s);
+  const cpuSel = $('#cpuSel'), gpuSel = $('#gpuSel'), coolSeg = $('#coolSeg');
+  const memI = $('#mem'), ssdI = $('#ssd'), hddI = $('#hdd'), fansI = $('#fans'), extraI = $('#extra');
+  const hoursI = $('#hours'), priceI = $('#price');
+
+  /* ───────── 初始化下拉 ───────── */
+  function fillSelect(sel, list) {
+    const groups = {};
+    list.forEach((item, i) => { (groups[item.group] = groups[item.group] || []).push({ item, i }); });
+    Object.keys(groups).forEach(g => {
+      const og = document.createElement('optgroup');
+      og.label = g;
+      groups[g].forEach(({ item, i }) => {
+        const o = document.createElement('option');
+        o.value = i;
+        o.textContent = item.name + '（' + (item.tgp != null ? item.tgp + 'W' : item.peak + 'W') + '）';
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+  }
+  fillSelect(cpuSel, CPUS);
+  fillSelect(gpuSel, GPUS);
+  cpuSel.value = state.cpuIdx;
+  gpuSel.value = state.gpuIdx;
+
+  const clampInt = (v, min, max) => Math.max(min, Math.min(max, Math.round(Number(v) || 0)));
+
+  /* ───────── 计算 ───────── */
+  function calc() {
+    const cpu = CPUS[Number(cpuSel.value)] || CPUS[0];
+    const gpu = GPUS[Number(gpuSel.value)] || GPUS[0];
+    const mem = clampInt(memI.value, 0, 8), ssd = clampInt(ssdI.value, 0, 8), hdd = clampInt(hddI.value, 0, 8);
+    const fans = clampInt(fansI.value, 0, 12), extra = clampInt(extraI.value, 0, 200);
+    const cool = state.cool, base = 40;
+
+    const parts = [
+      { name: 'CPU', w: cpu.peak, color: BAR_COLORS[0] },
+      { name: '显卡', w: gpu.tgp, color: BAR_COLORS[1] },
+      { name: '主板 / 供电', w: base, color: BAR_COLORS[2] },
+      { name: '内存', w: mem * 4, color: BAR_COLORS[3] },
+      { name: '存储', w: ssd * 5 + hdd * 8, color: BAR_COLORS[4] },
+      { name: '风扇 / 散热', w: fans * 3 + cool, color: BAR_COLORS[5] },
+      { name: '其他 / 灯效', w: extra, color: BAR_COLORS[6] }
+    ];
+    const peak = parts.reduce((s, p) => s + p.w, 0);
+    const game = Math.round(cpu.peak * 0.6 + gpu.tgp * 0.9 + base + mem * 4 + ssd * 5 + hdd * 8 + fans * 3 + cool + extra * 0.5);
+    const idle = Math.round(cpu.idle + gpu.idle + 25 + mem * 1 + ssd * 1 + hdd * 3 + fans * 1 + cool * 0.5 + extra * 0.2);
+
+    const needed = Math.max(peak * 1.25, 400);
+    let psu = PSU_STEPS[PSU_STEPS.length - 1];
+    for (let i = 0; i < PSU_STEPS.length; i++) { if (PSU_STEPS[i] >= needed) { psu = PSU_STEPS[i]; break; } }
+
+    return { cpu, gpu, parts, peak, game, idle, needed, psu };
+  }
+
+  /* ───────── 渲染 ───────── */
+  function render() {
+    const r = calc();
+
+    /* 仪表盘 */
+    const C = 2 * Math.PI * 58;
+    const ring = $('#ring');
+    ring.style.strokeDasharray = (Math.min(1, r.peak / r.psu) * C).toFixed(1) + ' ' + C.toFixed(1);
+
+    $('#psuNum').innerHTML = r.psu + '<small>W</small>';
+    $('#psuTitle').textContent = r.psu + 'W';
+    $('#psuDesc').textContent = '整机峰值约 ' + r.peak + 'W，按 1.25 倍余量需要 ' + Math.round(r.needed) + 'W，向上取到标准瓦数 ' + r.psu + 'W。';
+    $('#peakW').innerHTML = r.peak + '<small>W</small>';
+    $('#gameW').innerHTML = r.game + '<small>W</small>';
+    $('#idleW').innerHTML = r.idle + '<small>W</small>';
+
+    /* 功耗构成 */
+    let html = '';
+    r.parts.forEach(p => {
+      const pct = r.peak ? Math.round(p.w / r.peak * 100) : 0;
+      html += '<div class="bar-item"><span class="bar-name">' + p.name + '</span>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(p.w ? 2 : 0, pct) + '%;background:' + p.color + '"></div></div>' +
+        '<span class="bar-val"><b>' + p.w + '</b> W · ' + pct + '%</span></div>';
+    });
+    $('#barList').innerHTML = html;
+
+    /* 电费 */
+    const hours = Math.min(24, Math.max(0, Number(hoursI.value) || 0));
+    const price = Math.max(0, Number(priceI.value) || 0);
+    const avgKw = (r.game * 0.5 + r.idle * 0.5) / 1000;
+    const monthKwh = avgKw * hours * 30;
+    const monthCost = monthKwh * price;
+    $('#billMonth').innerHTML = monthCost.toFixed(1) + '<small>元 / 月</small>';
+    $('#billYear').textContent = '约 ' + Math.round(monthCost * 12) + ' 元 / 年 · 月耗电 ' + monthKwh.toFixed(1) + ' 度';
+  }
+
+  /* ───────── 事件 ───────── */
+  [cpuSel, gpuSel, memI, ssdI, hddI, fansI, extraI, hoursI, priceI].forEach(el => {
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+  });
+  coolSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-cool]');
+    if (!b) return;
+    state.cool = Number(b.dataset.cool);
+    Array.from(coolSeg.querySelectorAll('button')).forEach(x => x.classList.toggle('active', x === b));
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

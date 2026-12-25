@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的电脑能跑本地大模型吗？显存 / 内存与速度计算器</title>
+<meta name="description" content="输入显卡显存、系统内存和上下文长度（8K–128K），立即测算可运行的 Qwen3.8-Flash-Next 量化档位、KV 缓存占用与预计 tok/s。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9532b'/%3E%3Ctext x='32' y='45' font-size='36' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3EZ%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbf9f4; --panel: #ffffff; --panel-2: #f6f3ec;
+    --ink: #1c1a17; --ink-2: #45413a; --muted: #7b7468;
+    --line: rgba(28, 24, 16, .11); --line-2: rgba(28, 24, 16, .06);
+    --accent: #d9532b; --accent-ink: #ffffff; --accent-soft: rgba(217, 83, 43, .1);
+    --teal: #1f6f6b; --teal-soft: rgba(31, 111, 107, .1);
+    --amber: #a3620c; --amber-soft: rgba(214, 144, 22, .13);
+    --danger: #b9372d; --danger-soft: rgba(185, 55, 45, .1);
+    --shadow: 0 1px 2px rgba(30, 24, 12, .04), 0 18px 44px -24px rgba(30, 24, 12, .3);
+    --radius: 22px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "STSong", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Code", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215; --panel: #1a1d22; --panel-2: #21252b;
+      --ink: #ece9e1; --ink-2: #cfcac0; --muted: #938d82;
+      --line: rgba(255, 255, 255, .11); --line-2: rgba(255, 255, 255, .06);
+      --accent: #f08458; --accent-ink: #1d1208; --accent-soft: rgba(240, 132, 88, .13);
+      --teal: #7fc9c3; --teal-soft: rgba(127, 201, 195, .1);
+      --amber: #e2ac55; --amber-soft: rgba(226, 172, 85, .14);
+      --danger: #ef8e83; --danger-soft: rgba(239, 142, 131, .12);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 18px 44px -24px rgba(0, 0, 0, .8);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans); color: var(--ink); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, h4, p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select { font: inherit; color: inherit; }
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+
+  .topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
+  .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .01em; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--font-display); font-size: 17px; font-weight: 700; box-shadow: 0 6px 14px -6px rgba(217, 83, 43, .6); }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 2px; }
+  .nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .nav a { font-size: 13px; color: var(--ink-2); padding: 7px 13px; border-radius: 999px; transition: background .15s, color .15s; white-space: nowrap; }
+  .nav a:hover { background: var(--accent-soft); color: var(--accent); }
+  .nav a.ext { border: 1px solid var(--line); background: var(--panel); }
+  .nav a.ext:hover { border-color: var(--ink); color: var(--ink); background: var(--panel); }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 0 24px 56px; }
+  .tool-hero { padding: 44px 0 26px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+  .eyebrow::before { content: ''; width: 22px; height: 2px; background: currentColor; border-radius: 2px; }
+  .tool-hero h1 { font-family: var(--font-display); font-size: clamp(28px, 4.2vw, 46px); line-height: 1.2; letter-spacing: -.02em; font-weight: 700; }
+  .tool-hero .lead { margin-top: 14px; max-width: 62ch; color: var(--ink-2); font-size: 15.5px; line-height: 1.75; }
+
+  .app { display: grid; grid-template-columns: .86fr 1.14fr; gap: 22px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .form-card { padding: 24px 24px 22px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 76px; }
+  .form-card h3 { font-family: var(--font-display); font-size: 22px; }
+  .group-label { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  select, input[type="number"] {
+    width: 100%; height: 42px; padding: 0 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+    outline: none; font-size: 14px; transition: border-color .15s, box-shadow .15s;
+  }
+  select:focus, input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[type="number"]::-webkit-inner-spin-button { opacity: .5; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 9px; font-size: 13px; color: var(--muted); font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active { background: var(--panel); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  .result { display: flex; flex-direction: column; gap: 16px; }
+  .verdict { padding: 24px 26px 22px; position: relative; overflow: hidden; }
+  .verdict::after { content: ''; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: var(--accent-soft); filter: blur(10px); pointer-events: none; }
+  .verdict > * { position: relative; z-index: 1; }
+  .verdict .eyebrow { margin-bottom: 8px; }
+  .verdict h2 { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+  .verdict h2 small { font-family: var(--font-sans); display: block; font-size: 14px; color: var(--ink-2); font-weight: 500; margin-top: 6px; line-height: 1.55; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 12px 14px; }
+  .stat span { display: block; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
+  .stat b { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .stat b small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .stat.accent b { color: var(--accent); }
+
+  .table-card { padding: 22px 24px 18px; }
+  .table-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .table-head h3 { font-family: var(--font-display); font-size: 21px; }
+  .table-head span { font-size: 12px; color: var(--muted); }
+  .qtable { display: flex; flex-direction: column; gap: 8px; }
+  .qrow {
+    display: grid; grid-template-columns: 1.3fr .85fr .62fr .62fr .66fr .72fr; gap: 10px; align-items: center;
+    padding: 11px 13px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel-2);
+    font-size: 12.5px;
+  }
+  .qrow.head { background: transparent; border-color: transparent; padding: 0 13px 2px; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
+  .qrow.best { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft), var(--panel-2)); }
+  .qname { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .qname b { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: -.01em; }
+  .qname span { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+  .qstat { display: inline-flex; align-items: center; justify-content: center; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .qstat.ok { background: var(--teal-soft); color: var(--teal); }
+  .qstat.warn { background: var(--amber-soft); color: var(--amber); }
+  .qstat.no { background: var(--danger-soft); color: var(--danger); }
+  .qcell { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .qcell.muted { color: var(--muted); }
+  .qcell b { color: var(--ink); font-weight: 600; }
+  .qrow .col { display: flex; justify-content: flex-start; flex-direction: column; }
+  .col-label { display: none; font-size: 11px; color: var(--muted); }
+
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .note h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+  .note p, .note li { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+  .note ul { margin: 0; padding-left: 18px; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 26px 24px 44px; color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .form-card { position: static; }
+    .notes { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    main { padding: 0 16px 44px; }
+    .topbar-inner { padding: 10px 16px; }
+    .brand small { display: none; }
+    .tool-hero { padding: 30px 0 20px; }
+    .qrow { grid-template-columns: 1fr 1fr; row-gap: 6px; padding: 13px; }
+    .qrow.head { display: none; }
+    .qrow .qstat { justify-content: flex-start; justify-self: start; }
+    .qname { grid-column: 1 / -1; }
+    .qrow .col { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .col-label { display: inline; }
+    .qcell { text-align: right; }
+    .stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .stat { padding: 10px 11px; }
+    .stat b { font-size: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../" aria-label="返回主页">
+      <span class="brand-mark">Z</span>
+      <span>ZengQingyu <small>/ 小工具</small></span>
+    </a>
+    <nav class="nav" aria-label="导航">
+      <a href="../">← 返回主页</a>
+      <a class="ext" href="../power-calculator/">电脑功率计算器</a>
+      <a class="ext" href="https://github.com/zengqingyu85/zengqingyu85.github.io" target="_blank" rel="noopener">源码 ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="tool-hero">
+    <p class="eyebrow">Tool · 本地大模型</p>
+    <h1>我的电脑能跑本地大模型吗？</h1>
+    <p class="lead">输入显卡显存、系统内存和上下文长度（8K–128K），立刻算出可运行的量化档位、KV 缓存占用与预计生成速度。以 <strong>Qwen3.8-Flash-Next</strong> 为例。</p>
+  </section>
+
+  <section class="app">
+    <!-- 配置输入 -->
+    <div class="card form-card">
+      <h3>你的硬件</h3>
+      <div class="field">
+        <label class="group-label" for="gpuPreset">显卡预设</label>
+        <select id="gpuPreset"></select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label class="group-label" for="vram">可用显存 (GB)</label>
+          <input id="vram" type="number" min="0" max="256" step="1" value="16">
+        </div>
+        <div class="field">
+          <label class="group-label" for="ram">系统内存 (GB)</label>
+          <input id="ram" type="number" min="4" max="1024" step="1" value="64">
+        </div>
+      </div>
+      <p class="hint" id="presetHint">RTX 5080 16GB · 推荐搭配 64GB 内存。</p>
+      <div class="field">
+        <span class="group-label">上下文长度</span>
+        <div class="seg" id="ctxSeg" role="group" aria-label="上下文长度">
+          <button data-ctx="8">8K</button>
+          <button data-ctx="16">16K</button>
+          <button data-ctx="32" class="active">32K</button>
+          <button data-ctx="64">64K</button>
+          <button data-ctx="128">128K</button>
+        </div>
+      </div>
+      <p class="hint">Apple Silicon 的统一内存与系统内存共用一个内存池，预设已按总内存约 82% 可用容量填入。</p>
+    </div>
+
+    <!-- 结果 -->
+    <div class="result">
+      <div class="card verdict" id="verdictCard">
+        <p class="eyebrow">评估结果</p>
+        <h2 id="verdictTitle">可以运行<small id="verdictDesc">你的配置可以在本地运行 Qwen3.8-Flash-Next。</small></h2>
+        <div class="stats">
+          <div class="stat accent"><span>推荐量化档位</span><b id="statQuant">Q2_0</b></div>
+          <div class="stat"><span>预计生成速度</span><b id="statSpeed">108.5<small>tok/s</small></b></div>
+          <div class="stat"><span>KV 缓存占用</span><b id="statKv">4.0<small>GB</small></b></div>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-head">
+          <h3>量化档位适配</h3>
+          <span id="tableCtx">32K 上下文 · 需 15 GB 显存起</span>
+        </div>
+        <div class="qtable" id="qtable" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="note">
+      <h4>怎么估算的</h4>
+      <ul>
+        <li><b>KV 缓存</b>：8K ≈ 1.5 GB、32K ≈ 4 GB、128K ≈ 14 GB，按上下文线性插值。</li>
+        <li><b>显存需求</b>：约 11 GB 工作集 + 当前上下文的 KV 缓存；12 GB 是能启动的最低显存。</li>
+        <li><b>内存需求</b>：整套权重常驻系统内存，再随超过 32K 的上下文追加 KV 占用。</li>
+        <li><b>生成速度</b>：按常见显卡的公开实测/带宽估算，实际受驱动、量化实现和散热影响。</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>说明</h4>
+      <p>本页是受 <b>Strata</b>「我的电脑能跑本地大模型吗？显存 / 内存与速度计算器」启发而做的个人复刻版，数据为公开资料整理与量级估算，仅供装机与下载模型前参考，不代表任何软件的实机跑分承诺。请注意：模型能跑起来 ≠ 跑得快，长上下文建议留出 20% 以上余量。</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>© 2026 ZengQingyu · 用 HTML 手写</span>
+  <span><a href="../">返回个人主页</a></span>
+</footer>
+
+<script>
+  /* ───────── 数据 ───────── */
+  const QUANTS = [
+    { id: 'q2', name: 'Q2_0', desc: '最快档，48GB 内存就能跑', ram: 51, size: 70, rank: 2, note: '最推荐' },
+    { id: 'iq2xs', name: 'IQ2_XS', desc: '64GB 内存的默认平衡档', ram: 67, size: 72, rank: 3 },
+    { id: 'iq3xxs', name: 'IQ3_XXS', desc: '比 IQ2 更聪明，适合大多数 64GB 主机', ram: 67, size: 74, rank: 4 },
+    { id: 'iq3s', name: 'IQ3_S', desc: '64GB 能跑的画质上限', ram: 67, size: 76, rank: 5 },
+    { id: 'coder', name: 'Coder', desc: '编程特调，32GB 内存可跑', ram: 35, size: 68, rank: 1 },
+    { id: 'unsloth', name: 'Unsloth UD-IQ4_XS', desc: '≈4bit 近无损，需 80GB+ 内存或 SSD 卸载', ram: 83, size: 94, rank: 6 }
+  ];
+
+  const GPUS = [
+    { id: 'igpu', group: '核显', name: '无独显（仅 CPU）', vram: 0, ram: 32, speed: 0 },
+    { id: '4060', group: 'NVIDIA', name: 'RTX 4060 8GB', vram: 8, ram: 32, speed: 0 },
+    { id: '4070', group: 'NVIDIA', name: 'RTX 4070 12GB', vram: 12, ram: 64, speed: 76 },
+    { id: '5070', group: 'NVIDIA', name: 'RTX 5070 12GB', vram: 12, ram: 64, speed: 80 },
+    { id: '5070ti', group: 'NVIDIA', name: 'RTX 5070 Ti 16GB', vram: 16, ram: 64, speed: 100 },
+    { id: '5080', group: 'NVIDIA', name: 'RTX 5080 16GB', vram: 16, ram: 64, speed: 108.5 },
+    { id: '4090', group: 'NVIDIA', name: 'RTX 4090 24GB', vram: 24, ram: 64, speed: 113.9 },
+    { id: '3090', group: 'NVIDIA', name: 'RTX 3090 24GB', vram: 24, ram: 64, speed: 105 },
+    { id: '5090', group: 'NVIDIA', name: 'RTX 5090 32GB', vram: 32, ram: 96, speed: 168.4 },
+    { id: '7900xtx', group: 'AMD', name: 'RX 7900 XTX 24GB', vram: 24, ram: 64, speed: 100 },
+    { id: '9070xt', group: 'AMD', name: 'RX 9070 XT 16GB', vram: 16, ram: 64, speed: 96 },
+    { id: 'mac64', group: 'Apple Silicon', name: 'Mac 64GB 统一内存', vram: 52, ram: 52, speed: 36.1, unified: true },
+    { id: 'mac128', group: 'Apple Silicon', name: 'Mac 128GB 统一内存', vram: 105, ram: 105, speed: 43.3, unified: true },
+    { id: 'custom', group: '自定义', name: '自定义（手动填写）', vram: null, ram: null, speed: null }
+  ];
+
+  const state = { gpuId: '5080', ctx: 32, vram: 16, ram: 64, customSpeed: 108.5 };
+
+  /* ───────── DOM ───────── */
+  const $ = s => document.querySelector(s);
+  const gpuPreset = $('#gpuPreset'), vramInput = $('#vram'), ramInput = $('#ram');
+  const presetHint = $('#presetHint'), ctxSeg = $('#ctxSeg');
+  const verdictTitle = $('#verdictTitle'), verdictDesc = $('#verdictDesc'), verdictCard = $('#verdictCard');
+  const statQuant = $('#statQuant'), statSpeed = $('#statSpeed'), statKv = $('#statKv');
+  const qtable = $('#qtable'), tableCtx = $('#tableCtx');
+
+  /* ───────── 初始化下拉 ───────── */
+  (function buildPresetOptions() {
+    const groups = {};
+    GPUS.forEach(g => { (groups[g.group] = groups[g.group] || []).push(g); });
+    Object.keys(groups).forEach(group => {
+      const og = document.createElement('optgroup');
+      og.label = group;
+      groups[group].forEach(g => {
+        const o = document.createElement('option');
+        o.value = g.id;
+        o.textContent = g.name + (g.vram != null ? '' : '');
+        og.appendChild(o);
+      });
+      gpuPreset.appendChild(og);
+    });
+    gpuPreset.value = state.gpuId;
+  })();
+
+  function resolvePreset() {
+    return GPUS.find(g => g.id === state.gpuId) || GPUS[GPUS.length - 1];
+  }
+
+  function syncInputsFromPreset() {
+    const p = resolvePreset();
+    if (p.vram != null) {
+      state.vram = p.vram;
+      state.ram = p.ram;
+      state.customSpeed = p.speed;
+      vramInput.value = p.vram;
+      ramInput.value = p.ram;
+    }
+    presetHint.textContent = p.id === 'custom'
+      ? '手动填写显存与内存；生成速度按显存容量粗略估算。'
+      : (p.id === 'igpu' ? '没有独立显卡时无法运行该模型（需要 12GB 以上显存）。'
+        : (p.name + ' · 推荐搭配 ' + (p.unified ? '统一内存' : '系统内存') + ' ' + p.ram + 'GB。'));
+  }
+
+  /* ───────── 计算 ───────── */
+  function calcKv(ctxK) { return 0.667 + 0.1042 * ctxK; } // GB；8K≈1.5、32K≈4、128K≈14
+
+  function baseSpeed() {
+    const p = resolvePreset();
+    if (p.speed != null && p.id !== 'custom') return p.speed;
+    const v = state.vram;
+    if (v < 12) return 0;
+    if (v >= 32) return 140;
+    if (v >= 24) return 114;
+    if (v >= 16) return 100;
+    return 76;
+  }
+
+  function evaluate() {
+    const vram = Math.max(0, Number(state.vram) || 0);
+    const ram = Math.max(0, Number(state.ram) || 0);
+    const ctxK = state.ctx;
+    const kv = calcKv(ctxK);
+    const vramNeed = 11 + kv;                 // 推荐显存
+    const vramMin = 12;                        // 可启动底线
+
+    const rows = QUANTS.map(q => {
+      const ramNeed = q.ram + Math.max(0, kv - 4); // 超过 32K 的 KV 追加到内存
+      let status, cls, fits = false;
+      if (vram < vramMin) { status = '显存不足'; cls = 'no'; }
+      else if (ram < ramNeed) { status = '内存不足'; cls = 'no'; }
+      else if (vram < vramNeed) { status = '可运行 · 显存偏紧'; cls = 'warn'; fits = true; }
+      else { status = '流畅运行'; cls = 'ok'; fits = true; }
+      return Object.assign({}, q, { ramNeed, fits, status, cls });
+    });
+
+    const fitting = rows.filter(r => r.fits).sort((a, b) => b.rank - a.rank);
+    const best = fitting[0] || null;
+    const speed = best ? baseSpeed() : 0;
+
+    return { vram, ram, ctxK, kv, vramNeed, rows, best, speed };
+  }
+
+  /* ───────── 渲染 ───────── */
+  function render() {
+    const r = evaluate();
+
+    /* 结论卡 */
+    if (r.best) {
+      const looseVram = r.vram < r.vramNeed;
+      verdictTitle.childNodes[0].nodeValue = looseVram ? '可以运行（显存偏紧）' : '可以运行';
+      verdictDesc.textContent = '你的配置可以在本地运行 Qwen3.8-Flash-Next，推荐 ' + r.best.name + ' 档位。' + (looseVram ? ' 显存略低于舒适线，部分专家层可能需要借用内存，速度会打点折扣。' : '');
+      verdictCard.style.borderColor = '';
+      statQuant.textContent = r.best.name;
+      statSpeed.innerHTML = r.speed.toFixed(1) + '<small>tok/s</small>';
+    } else {
+      verdictTitle.childNodes[0].nodeValue = '无法运行';
+      verdictDesc.textContent = r.vram < 12
+        ? '显存低于 12GB 的启动底线：Qwen3.8-Flash-Next 需要 12GB 及以上显存。'
+        : '系统内存不足：最低可用档位需要约 ' + Math.ceil(Math.min.apply(null, r.rows.map(x => x.ramNeed))) + 'GB 内存。';
+      statQuant.textContent = '—';
+      statSpeed.innerHTML = '—';
+    }
+    statKv.innerHTML = r.kv.toFixed(1) + '<small>GB</small>';
+    tableCtx.textContent = r.ctxK + 'K 上下文 · 需 ' + Math.ceil(r.vramNeed) + ' GB 显存起';
+
+    /* 表格 */
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let html = '<div class="qrow head"><div>量化档位</div><div>适配结论</div><div>需显存</div><div>需内存</div><div>下载体积</div><div>预计生成</div></div>';
+    r.rows.forEach(q => {
+      const bestCls = r.best && r.best.id === q.id ? ' best' : '';
+      html += '<div class="qrow' + bestCls + '">' +
+        '<div class="qname"><b>' + esc(q.name) + (bestCls ? ' <span class="qstat ok" style="margin-left:4px">最推荐</span>' : '') + '</b><span>' + esc(q.desc) + '</span></div>' +
+        '<div class="qstat ' + q.cls + '">' + esc(q.status) + '</div>' +
+        '<div class="col"><span class="col-label">需显存</span><span class="qcell"><b>' + Math.ceil(q.fits ? r.vramNeed : r.vramNeed) + ' GB</b></span></div>' +
+        '<div class="col"><span class="col-label">需内存</span><span class="qcell"><b>' + Math.ceil(q.ramNeed) + ' GB</b></span></div>' +
+        '<div class="col"><span class="col-label">下载体积</span><span class="qcell muted">~' + q.size + ' GB</span></div>' +
+        '<div class="col"><span class="col-label">预计生成</span><span class="qcell">' + (q.fits ? '~' + baseSpeed().toFixed(1) + ' tok/s' : '—') + '</span></div>' +
+        '</div>';
+    });
+    qtable.innerHTML = html;
+  }
+
+  /* ───────── 事件 ───────── */
+  gpuPreset.addEventListener('change', () => {
+    state.gpuId = gpuPreset.value;
+    syncInputsFromPreset();
+    render();
+  });
+  vramInput.addEventListener('input', () => {
+    state.vram = vramInput.value === '' ? 0 : Number(vramInput.value);
+    if (state.gpuId !== 'custom') {
+      // 手动改动后切换到自定义，保留当前填写的数值
+      const p = resolvePreset();
+      if (p.vram !== state.vram || p.ram !== state.ram) {
+        state.gpuId = 'custom';
+        gpuPreset.value = 'custom';
+        presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
+      }
+    }
+    render();
+  });
+  ramInput.addEventListener('input', () => {
+    state.ram = ramInput.value === '' ? 0 : Number(ramInput.value);
+    if (state.gpuId !== 'custom') {
+      const p = resolvePreset();
+      if (p.vram !== state.vram || p.ram !== state.ram) {
+        state.gpuId = 'custom';
+        gpuPreset.value = 'custom';
+        presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
+      }
+    }
+    render();
+  });
+  ctxSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-ctx]');
+    if (!b) return;
+    state.ctx = Number(b.dataset.ctx);
+    Array.from(ctxSeg.querySelectorAll('button')).forEach(x => x.classList.toggle('active', x === b));
+    render();
+  });
+
+  syncInputsFromPreset();
+  render();
+</script>
+</body>
+</html>
