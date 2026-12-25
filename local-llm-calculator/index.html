@@ -73,6 +73,9 @@
   }
   select:focus, input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   input[type="number"]::-webkit-inner-spin-button { opacity: .5; }
+  input.filter { width: 100%; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); outline: none; font-size: 13px; margin-bottom: 7px; }
+  input.filter::placeholder { color: var(--muted); }
+  input.filter:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
   .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 9px; font-size: 13px; color: var(--muted); font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
   .seg button:hover { color: var(--ink); }
@@ -178,7 +181,8 @@
     <div class="card form-card">
       <h3>你的硬件</h3>
       <div class="field">
-        <label class="group-label" for="gpuPreset">显卡预设</label>
+        <label class="group-label" for="gpuFilter">显卡 / 机型预设（191 款）</label>
+        <input class="filter" id="gpuFilter" type="search" placeholder="筛选型号，如 5090、4090、Mac Studio" autocomplete="off">
         <select id="gpuPreset"></select>
       </div>
       <div class="field-row">
@@ -249,6 +253,7 @@
   <span><a href="../">返回个人主页</a></span>
 </footer>
 
+<script src="data.js"></script>
 <script>
   /* ───────── 数据 ───────── */
   const QUANTS = [
@@ -260,190 +265,224 @@
     { id: 'unsloth', name: 'Unsloth UD-IQ4_XS', desc: '≈4bit 近无损，需 80GB+ 内存或 SSD 卸载', ram: 83, size: 94, rank: 6 }
   ];
 
-  const GPUS = [
-    { id: 'igpu', group: '核显', name: '无独显（仅 CPU）', vram: 0, ram: 32, speed: 0 },
-    { id: '4060', group: 'NVIDIA', name: 'RTX 4060 8GB', vram: 8, ram: 32, speed: 0 },
-    { id: '4070', group: 'NVIDIA', name: 'RTX 4070 12GB', vram: 12, ram: 64, speed: 76 },
-    { id: '5070', group: 'NVIDIA', name: 'RTX 5070 12GB', vram: 12, ram: 64, speed: 80 },
-    { id: '5070ti', group: 'NVIDIA', name: 'RTX 5070 Ti 16GB', vram: 16, ram: 64, speed: 100 },
-    { id: '5080', group: 'NVIDIA', name: 'RTX 5080 16GB', vram: 16, ram: 64, speed: 108.5 },
-    { id: '4090', group: 'NVIDIA', name: 'RTX 4090 24GB', vram: 24, ram: 64, speed: 113.9 },
-    { id: '3090', group: 'NVIDIA', name: 'RTX 3090 24GB', vram: 24, ram: 64, speed: 105 },
-    { id: '5090', group: 'NVIDIA', name: 'RTX 5090 32GB', vram: 32, ram: 96, speed: 168.4 },
-    { id: '7900xtx', group: 'AMD', name: 'RX 7900 XTX 24GB', vram: 24, ram: 64, speed: 100 },
-    { id: '9070xt', group: 'AMD', name: 'RX 9070 XT 16GB', vram: 16, ram: 64, speed: 96 },
-    { id: 'mac64', group: 'Apple Silicon', name: 'Mac 64GB 统一内存', vram: 52, ram: 52, speed: 36.1, unified: true },
-    { id: 'mac128', group: 'Apple Silicon', name: 'Mac 128GB 统一内存', vram: 105, ram: 105, speed: 43.3, unified: true },
-    { id: 'custom', group: '自定义', name: '自定义（手动填写）', vram: null, ram: null, speed: null }
-  ];
+  const GPU_RAW = (window.LLM_GPU_DATA && window.LLM_GPU_DATA.gpus) || [];
+const GPUS = GPU_RAW.map((g, i) => ({
+  id: 'g' + i,
+  group: g.b || '其他',
+  name: g.n,
+  vram: g.v,
+  ram: g.r,
+  speed: g.s,
+  unified: !!g.u
+}));
+GPUS.push({ id: 'igpu', group: '无独显', name: '无独显（仅 CPU）', vram: 0, ram: 32, speed: 0 });
+GPUS.push({ id: 'custom', group: '自定义', name: '自定义（手动填写显存与内存）', vram: null, ram: null, speed: null });
 
-  const state = { gpuId: '5080', ctx: 32, vram: 16, ram: 64, customSpeed: 108.5 };
+const DEFAULT_GPU = GPUS.find(g => /RTX 5080/i.test(g.name)) || GPUS[0];
+const state = { gpuId: DEFAULT_GPU.id, ctx: 32, vram: DEFAULT_GPU.vram, ram: DEFAULT_GPU.ram, customSpeed: DEFAULT_GPU.speed };
 
-  /* ───────── DOM ───────── */
-  const $ = s => document.querySelector(s);
-  const gpuPreset = $('#gpuPreset'), vramInput = $('#vram'), ramInput = $('#ram');
-  const presetHint = $('#presetHint'), ctxSeg = $('#ctxSeg');
-  const verdictTitle = $('#verdictTitle'), verdictDesc = $('#verdictDesc'), verdictCard = $('#verdictCard');
-  const statQuant = $('#statQuant'), statSpeed = $('#statSpeed'), statKv = $('#statKv');
-  const qtable = $('#qtable'), tableCtx = $('#tableCtx');
+/* ───────── DOM ───────── */
+const $ = s => document.querySelector(s);
+const gpuPreset = $('#gpuPreset'), gpuFilter = $('#gpuFilter'), vramInput = $('#vram'), ramInput = $('#ram');
+const presetHint = $('#presetHint'), ctxSeg = $('#ctxSeg');
+const verdictTitle = $('#verdictTitle'), verdictDesc = $('#verdictDesc'), verdictCard = $('#verdictCard');
+const statQuant = $('#statQuant'), statSpeed = $('#statSpeed'), statKv = $('#statKv');
+const qtable = $('#qtable'), tableCtx = $('#tableCtx');
 
-  /* ───────── 初始化下拉 ───────── */
-  (function buildPresetOptions() {
-    const groups = {};
-    GPUS.forEach(g => { (groups[g.group] = groups[g.group] || []).push(g); });
-    Object.keys(groups).forEach(group => {
-      const og = document.createElement('optgroup');
-      og.label = group;
-      groups[group].forEach(g => {
-        const o = document.createElement('option');
-        o.value = g.id;
-        o.textContent = g.name + (g.vram != null ? '' : '');
-        og.appendChild(o);
-      });
-      gpuPreset.appendChild(og);
+/* ───────── 显卡预设：全量列表 + 搜索筛选 ───────── */
+function presetLabel(g) {
+  if (g.id === 'custom' || g.id === 'igpu') return g.name;
+  if (g.unified) return g.name + ' · 可用 ' + g.vram + 'GB';
+  return g.name + '（' + g.vram + 'GB 显存 + ' + g.ram + 'GB 内存）';
+}
+
+function buildPresetOptions(query) {
+  const q = (query || '').trim().toLowerCase();
+  const prev = gpuPreset.value;
+  const groups = {};
+  GPUS.forEach(g => {
+    if (!q || g.id === 'custom' || g.group === '无独显' || g.name.toLowerCase().indexOf(q) >= 0) {
+      (groups[g.group] = groups[g.group] || []).push(g);
+    }
+  });
+  const order = ['NVIDIA', 'AMD', 'Intel', '多卡 / 工作站', 'Apple Silicon', '特殊设备', '无独显', '自定义'];
+  const keys = Object.keys(groups).sort((a, b) => {
+    const ia = order.indexOf(a), ib = order.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  gpuPreset.innerHTML = '';
+  keys.forEach(group => {
+    const og = document.createElement('optgroup');
+    og.label = group + '（' + groups[group].length + '）';
+    groups[group].forEach(g => {
+      const o = document.createElement('option');
+      o.value = g.id;
+      o.textContent = presetLabel(g);
+      og.appendChild(o);
     });
-    gpuPreset.value = state.gpuId;
-  })();
-
-  function resolvePreset() {
-    return GPUS.find(g => g.id === state.gpuId) || GPUS[GPUS.length - 1];
-  }
-
-  function syncInputsFromPreset() {
-    const p = resolvePreset();
-    if (p.vram != null) {
-      state.vram = p.vram;
-      state.ram = p.ram;
-      state.customSpeed = p.speed;
-      vramInput.value = p.vram;
-      ramInput.value = p.ram;
-    }
-    presetHint.textContent = p.id === 'custom'
-      ? '手动填写显存与内存；生成速度按显存容量粗略估算。'
-      : (p.id === 'igpu' ? '没有独立显卡时无法运行该模型（需要 12GB 以上显存）。'
-        : (p.name + ' · 推荐搭配 ' + (p.unified ? '统一内存' : '系统内存') + ' ' + p.ram + 'GB。'));
-  }
-
-  /* ───────── 计算 ───────── */
-  function calcKv(ctxK) { return 0.667 + 0.1042 * ctxK; } // GB；8K≈1.5、32K≈4、128K≈14
-
-  function baseSpeed() {
-    const p = resolvePreset();
-    if (p.speed != null && p.id !== 'custom') return p.speed;
-    const v = state.vram;
-    if (v < 12) return 0;
-    if (v >= 32) return 140;
-    if (v >= 24) return 114;
-    if (v >= 16) return 100;
-    return 76;
-  }
-
-  function evaluate() {
-    const vram = Math.max(0, Number(state.vram) || 0);
-    const ram = Math.max(0, Number(state.ram) || 0);
-    const ctxK = state.ctx;
-    const kv = calcKv(ctxK);
-    const vramNeed = 11 + kv;                 // 推荐显存
-    const vramMin = 12;                        // 可启动底线
-
-    const rows = QUANTS.map(q => {
-      const ramNeed = q.ram + Math.max(0, kv - 4); // 超过 32K 的 KV 追加到内存
-      let status, cls, fits = false;
-      if (vram < vramMin) { status = '显存不足'; cls = 'no'; }
-      else if (ram < ramNeed) { status = '内存不足'; cls = 'no'; }
-      else if (vram < vramNeed) { status = '可运行 · 显存偏紧'; cls = 'warn'; fits = true; }
-      else { status = '流畅运行'; cls = 'ok'; fits = true; }
-      return Object.assign({}, q, { ramNeed, fits, status, cls });
-    });
-
-    const fitting = rows.filter(r => r.fits).sort((a, b) => b.rank - a.rank);
-    const best = fitting[0] || null;
-    const speed = best ? baseSpeed() : 0;
-
-    return { vram, ram, ctxK, kv, vramNeed, rows, best, speed };
-  }
-
-  /* ───────── 渲染 ───────── */
-  function render() {
-    const r = evaluate();
-
-    /* 结论卡 */
-    if (r.best) {
-      const looseVram = r.vram < r.vramNeed;
-      verdictTitle.childNodes[0].nodeValue = looseVram ? '可以运行（显存偏紧）' : '可以运行';
-      verdictDesc.textContent = '你的配置可以在本地运行 Qwen3.8-Flash-Next，推荐 ' + r.best.name + ' 档位。' + (looseVram ? ' 显存略低于舒适线，部分专家层可能需要借用内存，速度会打点折扣。' : '');
-      verdictCard.style.borderColor = '';
-      statQuant.textContent = r.best.name;
-      statSpeed.innerHTML = r.speed.toFixed(1) + '<small>tok/s</small>';
-    } else {
-      verdictTitle.childNodes[0].nodeValue = '无法运行';
-      verdictDesc.textContent = r.vram < 12
-        ? '显存低于 12GB 的启动底线：Qwen3.8-Flash-Next 需要 12GB 及以上显存。'
-        : '系统内存不足：最低可用档位需要约 ' + Math.ceil(Math.min.apply(null, r.rows.map(x => x.ramNeed))) + 'GB 内存。';
-      statQuant.textContent = '—';
-      statSpeed.innerHTML = '—';
-    }
-    statKv.innerHTML = r.kv.toFixed(1) + '<small>GB</small>';
-    tableCtx.textContent = r.ctxK + 'K 上下文 · 需 ' + Math.ceil(r.vramNeed) + ' GB 显存起';
-
-    /* 表格 */
-    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    let html = '<div class="qrow head"><div>量化档位</div><div>适配结论</div><div>需显存</div><div>需内存</div><div>下载体积</div><div>预计生成</div></div>';
-    r.rows.forEach(q => {
-      const bestCls = r.best && r.best.id === q.id ? ' best' : '';
-      html += '<div class="qrow' + bestCls + '">' +
-        '<div class="qname"><b>' + esc(q.name) + (bestCls ? ' <span class="qstat ok" style="margin-left:4px">最推荐</span>' : '') + '</b><span>' + esc(q.desc) + '</span></div>' +
-        '<div class="qstat ' + q.cls + '">' + esc(q.status) + '</div>' +
-        '<div class="col"><span class="col-label">需显存</span><span class="qcell"><b>' + Math.ceil(q.fits ? r.vramNeed : r.vramNeed) + ' GB</b></span></div>' +
-        '<div class="col"><span class="col-label">需内存</span><span class="qcell"><b>' + Math.ceil(q.ramNeed) + ' GB</b></span></div>' +
-        '<div class="col"><span class="col-label">下载体积</span><span class="qcell muted">~' + q.size + ' GB</span></div>' +
-        '<div class="col"><span class="col-label">预计生成</span><span class="qcell">' + (q.fits ? '~' + baseSpeed().toFixed(1) + ' tok/s' : '—') + '</span></div>' +
-        '</div>';
-    });
-    qtable.innerHTML = html;
-  }
-
-  /* ───────── 事件 ───────── */
-  gpuPreset.addEventListener('change', () => {
-    state.gpuId = gpuPreset.value;
-    syncInputsFromPreset();
-    render();
+    gpuPreset.appendChild(og);
   });
-  vramInput.addEventListener('input', () => {
-    state.vram = vramInput.value === '' ? 0 : Number(vramInput.value);
-    if (state.gpuId !== 'custom') {
-      // 手动改动后切换到自定义，保留当前填写的数值
-      const p = resolvePreset();
-      if (p.vram !== state.vram || p.ram !== state.ram) {
-        state.gpuId = 'custom';
-        gpuPreset.value = 'custom';
-        presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
-      }
-    }
-    render();
-  });
-  ramInput.addEventListener('input', () => {
-    state.ram = ramInput.value === '' ? 0 : Number(ramInput.value);
-    if (state.gpuId !== 'custom') {
-      const p = resolvePreset();
-      if (p.vram !== state.vram || p.ram !== state.ram) {
-        state.gpuId = 'custom';
-        gpuPreset.value = 'custom';
-        presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
-      }
-    }
-    render();
-  });
-  ctxSeg.addEventListener('click', e => {
-    const b = e.target.closest('button[data-ctx]');
-    if (!b) return;
-    state.ctx = Number(b.dataset.ctx);
-    Array.from(ctxSeg.querySelectorAll('button')).forEach(x => x.classList.toggle('active', x === b));
-    render();
+  const hasInGroups = id => {
+    const g = GPUS.find(x => x.id === id);
+    return !!(g && groups[g.group] && groups[g.group].some(x => x.id === id));
+  };
+  if (prev && hasInGroups(prev)) gpuPreset.value = prev;
+  else if (hasInGroups(state.gpuId)) gpuPreset.value = state.gpuId;
+  else {
+    const first = gpuPreset.querySelector('option');
+    if (first) gpuPreset.value = first.value;
+  }
+}
+
+function resolvePreset() {
+  return GPUS.find(g => g.id === state.gpuId) || GPUS[GPUS.length - 1];
+}
+
+function syncInputsFromPreset() {
+  const p = resolvePreset();
+  if (p.vram != null) {
+    state.vram = p.vram;
+    state.ram = p.ram;
+    state.customSpeed = p.speed;
+    vramInput.value = p.vram;
+    ramInput.value = p.ram;
+  }
+  if (p.id === 'custom') presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
+  else if (p.id === 'igpu') presetHint.textContent = '没有独立显卡时无法运行该模型（需要 12GB 以上显存）。';
+  else if (p.unified) presetHint.textContent = p.name + ' · 统一内存按约 82% 可用容量填入（' + p.vram + 'GB），预计生成约 ' + p.speed + ' tok/s。';
+  else presetHint.textContent = p.name + ' · 预设搭配 ' + p.ram + 'GB 系统内存，预计生成约 ' + p.speed + ' tok/s。';
+}
+
+buildPresetOptions('');
+gpuPreset.value = state.gpuId;
+
+/* ───────── 计算 ───────── */
+function calcKv(ctxK) { return 0.667 + 0.1042 * ctxK; } // GB；8K≈1.5、32K≈4、128K≈14
+
+function baseSpeed() {
+  const p = resolvePreset();
+  if (p.speed != null && p.id !== 'custom') return p.speed;
+  const v = state.vram;
+  if (v < 12) return 0;
+  if (v >= 32) return 140;
+  if (v >= 24) return 114;
+  if (v >= 16) return 100;
+  return 76;
+}
+
+function evaluate() {
+  const vram = Math.max(0, Number(state.vram) || 0);
+  const ram = Math.max(0, Number(state.ram) || 0);
+  const ctxK = state.ctx;
+  const kv = calcKv(ctxK);
+  const vramNeed = 11 + kv;                 // 推荐显存
+  const vramMin = 12;                        // 可启动底线
+
+  const rows = QUANTS.map(q => {
+    const ramNeed = q.ram + Math.max(0, kv - 4); // 超过 32K 的 KV 追加到内存
+    let status, cls, fits = false;
+    if (vram < vramMin) { status = '显存不足'; cls = 'no'; }
+    else if (ram < ramNeed) { status = '内存不足'; cls = 'no'; }
+    else if (vram < vramNeed) { status = '可运行 · 显存偏紧'; cls = 'warn'; fits = true; }
+    else { status = '流畅运行'; cls = 'ok'; fits = true; }
+    return Object.assign({}, q, { ramNeed, fits, status, cls });
   });
 
+  const fitting = rows.filter(r => r.fits).sort((a, b) => b.rank - a.rank);
+  const best = fitting[0] || null;
+  const speed = best ? baseSpeed() : 0;
+
+  return { vram, ram, ctxK, kv, vramNeed, rows, best, speed };
+}
+
+/* ───────── 渲染 ───────── */
+function render() {
+  const r = evaluate();
+
+  /* 结论卡 */
+  if (r.best) {
+    const looseVram = r.vram < r.vramNeed;
+    verdictTitle.childNodes[0].nodeValue = looseVram ? '可以运行（显存偏紧）' : '可以运行';
+    verdictDesc.textContent = '你的配置可以在本地运行 Qwen3.8-Flash-Next，推荐 ' + r.best.name + ' 档位。' + (looseVram ? ' 显存略低于舒适线，部分专家层可能需要借用内存，速度会打点折扣。' : '');
+    verdictCard.style.borderColor = '';
+    statQuant.textContent = r.best.name;
+    statSpeed.innerHTML = r.speed.toFixed(1) + '<small>tok/s</small>';
+  } else {
+    verdictTitle.childNodes[0].nodeValue = '无法运行';
+    verdictDesc.textContent = r.vram < 12
+      ? '显存低于 12GB 的启动底线：Qwen3.8-Flash-Next 需要 12GB 及以上显存。'
+      : '系统内存不足：最低可用档位需要约 ' + Math.ceil(Math.min.apply(null, r.rows.map(x => x.ramNeed))) + 'GB 内存。';
+    statQuant.textContent = '—';
+    statSpeed.innerHTML = '—';
+  }
+  statKv.innerHTML = r.kv.toFixed(1) + '<small>GB</small>';
+  tableCtx.textContent = r.ctxK + 'K 上下文 · 需 ' + Math.ceil(r.vramNeed) + ' GB 显存起';
+
+  /* 表格 */
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let html = '<div class="qrow head"><div>量化档位</div><div>适配结论</div><div>需显存</div><div>需内存</div><div>下载体积</div><div>预计生成</div></div>';
+  r.rows.forEach(q => {
+    const bestCls = r.best && r.best.id === q.id ? ' best' : '';
+    html += '<div class="qrow' + bestCls + '">' +
+      '<div class="qname"><b>' + esc(q.name) + (bestCls ? ' <span class="qstat ok" style="margin-left:4px">最推荐</span>' : '') + '</b><span>' + esc(q.desc) + '</span></div>' +
+      '<div class="qstat ' + q.cls + '">' + esc(q.status) + '</div>' +
+      '<div class="col"><span class="col-label">需显存</span><span class="qcell"><b>' + Math.ceil(r.vramNeed) + ' GB</b></span></div>' +
+      '<div class="col"><span class="col-label">需内存</span><span class="qcell"><b>' + Math.ceil(q.ramNeed) + ' GB</b></span></div>' +
+      '<div class="col"><span class="col-label">下载体积</span><span class="qcell muted">~' + q.size + ' GB</span></div>' +
+      '<div class="col"><span class="col-label">预计生成</span><span class="qcell">' + (q.fits ? '~' + baseSpeed().toFixed(1) + ' tok/s' : '—') + '</span></div>' +
+      '</div>';
+  });
+  qtable.innerHTML = html;
+}
+
+/* ───────── 事件 ───────── */
+gpuPreset.addEventListener('change', () => {
+  state.gpuId = gpuPreset.value;
   syncInputsFromPreset();
   render();
+});
+gpuFilter.addEventListener('input', () => {
+  buildPresetOptions(gpuFilter.value);
+  if (gpuPreset.value !== state.gpuId) {
+    state.gpuId = gpuPreset.value;
+    syncInputsFromPreset();
+  }
+  render();
+});
+vramInput.addEventListener('input', () => {
+  state.vram = vramInput.value === '' ? 0 : Number(vramInput.value);
+  if (state.gpuId !== 'custom') {
+    const p = resolvePreset();
+    if (p.vram !== state.vram || p.ram !== state.ram) {
+      state.gpuId = 'custom';
+      gpuPreset.value = 'custom';
+      presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
+    }
+  }
+  render();
+});
+ramInput.addEventListener('input', () => {
+  state.ram = ramInput.value === '' ? 0 : Number(ramInput.value);
+  if (state.gpuId !== 'custom') {
+    const p = resolvePreset();
+    if (p.vram !== state.vram || p.ram !== state.ram) {
+      state.gpuId = 'custom';
+      gpuPreset.value = 'custom';
+      presetHint.textContent = '手动填写显存与内存；生成速度按显存容量粗略估算。';
+    }
+  }
+  render();
+});
+ctxSeg.addEventListener('click', e => {
+  const b = e.target.closest('button[data-ctx]');
+  if (!b) return;
+  state.ctx = Number(b.dataset.ctx);
+  Array.from(ctxSeg.querySelectorAll('button')).forEach(x => x.classList.toggle('active', x === b));
+  render();
+});
+
+syncInputsFromPreset();
+render();
 </script>
 </body>
 </html>
